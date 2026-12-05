@@ -1,7 +1,10 @@
 import { useEffect, useState, useCallback } from "react";
-import { AnalyzedMatch } from "./types";
+import { AnalyzedMatch, ExpertDataSource } from "./types";
 import {
   getOfficialMatchData,
+  getExpertPredictionData,
+  unavailableExpertPredictionData,
+  mergeOfficialAndExpertFixtures,
   getSnapshotTeamStats,
   deriveCompetitionContext,
   analyzeMatch,
@@ -17,7 +20,9 @@ import { Navigation, RubricId } from "./components/Navigation";
 import { PronosticsCenter } from "./components/PronosticsCenter";
 import { PersonalSpace } from "./components/PersonalSpace";
 import { PredictionComparator } from "./components/PredictionComparator";
+import { TopPicks } from "./components/TopPicks";
 import { getMatchStatusCategory } from "./services/matchStatus";
+import { getTopFourPicks } from "./services/topPicks";
 import { Search, Trophy, Zap, Cpu, BarChart2, ListOrdered, Calendar as CalendarIcon, Radio, History as HistoryIcon, Target, Star, UserCheck, Scale } from "lucide-react";
 
 function App() {
@@ -27,6 +32,8 @@ function App() {
   const [selected, setSelected] = useState<AnalyzedMatch | null>(null);
   const [lastUpdated, setLastUpdated] = useState<string>("");
   const [coverageNotice, setCoverageNotice] = useState<string>("");
+  const [expertSources, setExpertSources] = useState<ExpertDataSource[]>([]);
+  const [expertUpdatedAt, setExpertUpdatedAt] = useState<string | null>(null);
   const [darkMode, setDarkMode] = useState<boolean>(true);
   const [activeRubric, setActiveRubric] = useState<RubricId>("accueil");
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -140,7 +147,20 @@ function App() {
       if (!officialData.updatedAt) {
         throw new Error("Aucune collecte officielle n’a encore été publiée.");
       }
-      const fixtures = officialData.matches;
+      let expertData;
+      try {
+        expertData = await getExpertPredictionData();
+      } catch (expertError) {
+        console.error("La collecte des pronostics experts est indisponible.", expertError);
+        expertData = unavailableExpertPredictionData(
+          expertError instanceof Error
+            ? expertError.message
+            : "Le snapshot des pronostics experts ne peut pas être chargé.",
+        );
+      }
+      const fixtures = mergeOfficialAndExpertFixtures(officialData.matches, expertData.fixtures);
+      setExpertSources(expertData.sources);
+      setExpertUpdatedAt(expertData.updatedAt);
       const unavailableSources = officialData.sources.filter((source) => source.status !== "ok");
       setCoverageNotice(
         unavailableSources.length
@@ -180,6 +200,12 @@ function App() {
       );
 
       setMatches(finalMatches);
+      setSelected((currentSelected) =>
+        currentSelected &&
+        !finalMatches.some((item) => item.match.idEvent === currentSelected.match.idEvent)
+          ? null
+          : currentSelected
+      );
       setLastUpdated(new Date(officialData.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
     } catch (err) {
       console.error(err);
@@ -243,6 +269,8 @@ function App() {
               featuredMatch={featuredMatch}
             />
 
+            <TopPicks picks={getTopFourPicks(matches)} onSelect={handleSelectMatch} />
+
             <div className="dashboard-controls">
               <div className="filter-tabs">
                 <button className={`filter-tab ${homeFilterTab === "ALL" ? "active" : ""}`} onClick={() => setHomeFilterTab("ALL")}>Tous ({matches.length})</button>
@@ -255,7 +283,7 @@ function App() {
             </div>
 
             {filtered.length === 0 ? (
-              <div className="message">Aucun match disponible pour ce filtre aujourd'hui.</div>
+              <div className="message">Aucun match à venir confirmé pour ce filtre dans les cinq prochains jours.</div>
             ) : (
               <section className="prediction-grid">
                 {filtered.map((item) => (
@@ -302,7 +330,7 @@ function App() {
           <div className="rubric-view">
             <div className="rubric-view-header">
               <h2><CalendarIcon size={22} /> Calendrier Intelligent</h2>
-              <p>Programme officiel des affiches de la semaine à venir.</p>
+              <p>Rencontres officielles confirmées prévues dans les cinq prochains jours (GMT+1).</p>
             </div>
             {matches.length === 0 ? (
               <div className="message">Aucun calendrier disponible.</div>
@@ -338,7 +366,15 @@ function App() {
       }
 
       case "comparateur": {
-        return <PredictionComparator matches={matches} onSelect={handleSelectMatch} lastUpdated={lastUpdated} />;
+        return (
+          <PredictionComparator
+            matches={matches}
+            onSelect={handleSelectMatch}
+            lastUpdated={lastUpdated}
+            expertSources={expertSources}
+            expertUpdatedAt={expertUpdatedAt}
+          />
+        );
       }
 
       case "analyse-ia": {
@@ -385,7 +421,7 @@ function App() {
                 ))}
               </section>
             ) : (
-              <div className="message">Aucun match officiel n’est publié pour le moment. Les pronostics IA apparaîtront dès qu’une rencontre sera disponible.</div>
+              <div className="message">Aucun match officiel à venir n’est confirmé pour les cinq prochains jours. Rien n’est ajouté sans source vérifiable.</div>
             )}
           </div>
         );

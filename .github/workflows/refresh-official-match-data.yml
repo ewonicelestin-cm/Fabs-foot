@@ -29,14 +29,17 @@ jobs:
       - name: Refresh public official sources
         run: python scripts/refresh_official_matches.py
 
-      - name: Publish changed snapshot
+      - name: Refresh public expert predictions
+        run: python scripts/refresh_expert_predictions.py
+
+      - name: Publish changed match snapshots
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/data/official-matches.json
+          git add public/data/official-matches.json public/data/expert-predictions.json
           if git diff --cached --quiet; then
-            echo "Official match data did not change."
+            echo "Match and expert prediction data did not change."
             exit 0
           fi
-          git commit -m "Refresh official match data"
+          git commit -m "Refresh match and expert prediction data"
           git push origin "HEAD:${{ github.event.repository.default_branch }}"

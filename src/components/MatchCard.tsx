@@ -67,6 +67,17 @@ export const MatchCard: React.FC<MatchCardProps> = ({ item, onSelect, isFavorite
         <strong>{item.match.strAwayTeam}</strong>
       </div>
 
+      {item.match.sourceType === "expert" && (
+        <div className="match-source-notice">
+          Calendrier publié par {item.match.sourceLabel || "un site expert"}; non confirmé par l’organisateur officiel.
+          {item.match.sourceUrl && (
+            <a href={item.match.sourceUrl} target="_blank" rel="noopener noreferrer">
+              Voir la source
+            </a>
+          )}
+        </div>
+      )}
+
       {actualScore && (
         <div className="actual-match-score" aria-label={`${getActualMatchScoreLabel(item.match)} : ${actualScore}`}>
           <span>{getActualMatchScoreLabel(item.match)}</span>

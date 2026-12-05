@@ -6,6 +6,8 @@ import {
   AnalyzedMatch,
   News,
   OfficialMatchData,
+  ExpertDataSource,
+  ExpertPredictionData,
 } from "../types";
 
 /**
@@ -61,6 +63,66 @@ export function emptyStats(): TeamStats {
   };
 }
 
+export function getCurrentGmtPlusOneDateKey(): string {
+  const now = new Date();
+  const localDate = new Date(now.getTime() + 60 * 60 * 1000);
+  return localDate.toISOString().slice(0, 10);
+}
+
+export function filterMatchesForUpcomingGmtPlusOneDays(
+  matches: Match[],
+  now: Date = new Date()
+): Match[] {
+  const utcOffsetMs = 60 * 60 * 1000;
+  const windowStart = now.getTime() + utcOffsetMs;
+  const windowEnd = windowStart + 5 * 24 * 60 * 60 * 1000;
+  const seenIds = new Set<string>();
+  const seenFixtures = new Set<string>();
+
+  return matches.filter((match) => {
+    const kickoff = typeof match?.dateEvent === "string" &&
+      typeof match?.strTime === "string"
+      ? /^(\d{2}):(\d{2}) GMT\+1$/.exec(match.strTime)
+      : null;
+    if (
+      !match ||
+      typeof match !== "object" ||
+      typeof match.idEvent !== "string" ||
+      !match.idEvent.trim() ||
+      typeof match.strHomeTeam !== "string" ||
+      !match.strHomeTeam.trim() ||
+      typeof match.strAwayTeam !== "string" ||
+      !match.strAwayTeam.trim() ||
+      match.strStatus !== "Not Started" ||
+      !kickoff ||
+      seenIds.has(match.idEvent)
+    ) return false;
+    const kickoffTime = Date.parse(
+      `${match.dateEvent}T${kickoff[1]}:${kickoff[2]}:00Z`
+    );
+    if (
+      Number.isNaN(kickoffTime) ||
+      kickoffTime <= windowStart ||
+      kickoffTime > windowEnd
+    ) return false;
+    const normalizeTeam = (team: string) =>
+      team.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .trim().toLocaleLowerCase().replace(/\s+/g, " ");
+    const fixtureKey = [
+      [
+        normalizeTeam(match.strHomeTeam),
+        normalizeTeam(match.strAwayTeam),
+      ].sort().join("|"),
+      match.dateEvent,
+    ].join("|");
+    if (seenFixtures.has(fixtureKey)) return false;
+
+    seenIds.add(match.idEvent);
+    seenFixtures.add(fixtureKey);
+    return true;
+  });
+}
+
 export async function getOfficialMatchData(): Promise<OfficialMatchData> {
   const response = await fetch(`${import.meta.env.BASE_URL}data/official-matches.json`, {
     cache: "no-store",
@@ -84,7 +146,149 @@ export async function getOfficialMatchData(): Promise<OfficialMatchData> {
     throw new Error("Le fichier des données officielles a un format invalide.");
   }
 
-  return data as OfficialMatchData;
+  const officialData = data as OfficialMatchData;
+  return {
+    ...officialData,
+    matches: filterMatchesForUpcomingGmtPlusOneDays(officialData.matches),
+  };
+}
+
+export async function getExpertPredictionData(): Promise<ExpertPredictionData> {
+  const response = await fetch(`${import.meta.env.BASE_URL}data/expert-predictions.json`, {
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw new Error(`Impossible de charger les pronostics experts (${response.status}).`);
+  }
+
+  const data: unknown = await response.json();
+  if (
+    !data ||
+    typeof data !== "object" ||
+    !("fixtures" in data) ||
+    !Array.isArray(data.fixtures) ||
+    !("sources" in data) ||
+    !Array.isArray(data.sources) ||
+    !("windowDays" in data) ||
+    typeof data.windowDays !== "number" ||
+    !("updatedAt" in data) ||
+    !(typeof data.updatedAt === "string" || data.updatedAt === null)
+  ) {
+    throw new Error("Le fichier des pronostics experts a un format invalide.");
+  }
+
+  return {
+    ...(data as ExpertPredictionData),
+    fixtures: filterMatchesForUpcomingGmtPlusOneDays(data.fixtures as Match[]),
+  };
+}
+
+export function unavailableExpertPredictionData(detail: string): ExpertPredictionData {
+  const sources: ExpertDataSource[] = [
+    {
+      id: "footballpredictions",
+      label: "FootballPredictions.NET",
+      url: "https://footballpredictions.net/",
+      status: "unavailable",
+      matchCount: 0,
+      predictionCount: 0,
+      detail,
+    },
+    {
+      id: "football-whispers",
+      label: "Football Whispers",
+      url: "https://footballwhispers.com/blog/todays-betting-tips/",
+      status: "manual_only",
+      matchCount: 0,
+      predictionCount: 0,
+      detail: "Aucun extracteur public de pronostic 1N2 n’est activé.",
+    },
+    {
+      id: "forebet",
+      label: "Forebet",
+      url: "https://www.forebet.com/en/football-tips-and-predictions-for-today",
+      status: "manual_only",
+      matchCount: 0,
+      predictionCount: 0,
+      detail: "La page a répondu HTTP 403; aucune protection n’est contournée.",
+    },
+    {
+      id: "predictz",
+      label: "PredictZ",
+      url: "https://www.predictz.com/predictions/",
+      status: "manual_only",
+      matchCount: 0,
+      predictionCount: 0,
+      detail: "Accès public refusé / robots.txt restrictif; aucune collecte automatique n’est tentée.",
+    },
+  ];
+  return { windowDays: 5, updatedAt: null, sources, fixtures: [] };
+}
+
+function normalizedFixtureName(value: string): string {
+  return value.normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .toLocaleLowerCase();
+}
+
+function fixtureKey(match: Match): string {
+  const teams = [
+    normalizedFixtureName(match.strHomeTeam),
+    normalizedFixtureName(match.strAwayTeam),
+  ].sort();
+  return `${match.dateEvent ?? ""}|${teams[0]}|${teams[1]}`;
+}
+
+export function mergeOfficialAndExpertFixtures(
+  officialMatches: Match[],
+  expertFixtures: Match[],
+): Match[] {
+  const merged: Match[] = officialMatches.map((match) => ({
+    ...match,
+    sourceType: "official" as const,
+    expertPredictions: [...(match.expertPredictions ?? [])],
+  }));
+  const indexByFixture = new Map(merged.map((match, index) => [fixtureKey(match), index]));
+
+  for (const expertFixture of expertFixtures) {
+    const key = fixtureKey(expertFixture);
+    const index = indexByFixture.get(key);
+    if (index === undefined) {
+      indexByFixture.set(key, merged.length);
+      merged.push({
+        ...expertFixture,
+        sourceType: "expert" as const,
+        expertPredictions: [...(expertFixture.expertPredictions ?? [])],
+      });
+      continue;
+    }
+
+    const officialMatch = merged[index];
+    const reversed =
+      normalizedFixtureName(officialMatch.strHomeTeam) ===
+      normalizedFixtureName(expertFixture.strAwayTeam);
+    const alignedPicks = (expertFixture.expertPredictions ?? []).map((prediction) => ({
+      ...prediction,
+      selection: reversed
+        ? prediction.selection === "Domicile"
+          ? "Extérieur"
+          : prediction.selection === "Extérieur"
+            ? "Domicile"
+            : "Nul"
+        : prediction.selection,
+    }));
+    const existingSourceIds = new Set(
+      (officialMatch.expertPredictions ?? []).map((prediction) => prediction.sourceId),
+    );
+    officialMatch.expertPredictions = [
+      ...(officialMatch.expertPredictions ?? []),
+      ...alignedPicks.filter((prediction) => !existingSourceIds.has(prediction.sourceId)),
+    ];
+  }
+
+  return merged;
 }
 
 export function getSnapshotTeamStats(data: OfficialMatchData, teamName: string): TeamStats {

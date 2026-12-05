@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "refresh:official-data": "python scripts/refresh_official_matches.py",
+    "refresh:expert-data": "python scripts/refresh_expert_predictions.py",
     "test:official-data": "python -m unittest discover -s scripts -p test_*.py"
   },
   "dependencies": {

@@ -14,6 +14,33 @@ export type Match = {
   intAwayScore?: number | string | null;
   strDescriptionEN?: string;
   sourceUrl?: string;
+  sourceType?: "official" | "expert";
+  sourceLabel?: string;
+  expertPredictions?: ExpertPredictionSelection[];
+};
+
+export type ExpertPredictionSelection = {
+  sourceId: string;
+  sourceName: string;
+  selection: "Domicile" | "Nul" | "Extérieur";
+  sourceUrl: string;
+};
+
+export type ExpertDataSource = {
+  id: string;
+  label: string;
+  url: string;
+  status: "ok" | "unavailable" | "no_public_match_data" | "manual_only";
+  matchCount: number;
+  predictionCount: number;
+  detail?: string;
+};
+
+export type ExpertPredictionData = {
+  windowDays: number;
+  updatedAt: string | null;
+  sources: ExpertDataSource[];
+  fixtures: Match[];
 };
 
 export type OfficialDataSource = {
@@ -26,6 +53,8 @@ export type OfficialDataSource = {
 };
 
 export type OfficialMatchData = {
+  matchDay?: string;
+  windowDays?: number;
   updatedAt: string | null;
   coverage: "complete" | "partial" | "unavailable";
   sources: OfficialDataSource[];

@@ -8,80 +8,34 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
+from itertools import repeat
 from pathlib import Path
+
+from match_source_registry import REFERENCE_REGISTRY
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "public" / "data" / "official-matches.json"
 USER_AGENT = "FabFootOfficialSchedule/1.0 (+https://github.com/ewonicelestin-cm/Fabs-foot)"
-UTC_NOW = datetime.now(timezone.utc)
-DATE_FROM = UTC_NOW.date()
-DATE_TO = DATE_FROM + timedelta(days=1)
-
+LOCAL_TZ = timezone(timedelta(hours=1))
+MATCH_WINDOW = timedelta(days=5)
+MATCH_SOURCES = REFERENCE_REGISTRY["matchSources"]
 OFFICIAL_PAGES = [
-    {
-        "id": "laliga",
-        "label": "LaLiga",
-        "url": "https://www.laliga.com/en-GB/laliga-easports/results",
-    },
-    {
-        "id": "bundesliga",
-        "label": "Bundesliga",
-        "url": "https://www.bundesliga.com/en/bundesliga/matchday",
-    },
-    {
-        "id": "ligue-1",
-        "label": "Ligue 1",
-        "url": "https://ligue1.com/en/competitions/ligue1-mcdonalds/fixtures-results",
-    },
-    {
-        "id": "serie-a",
-        "label": "Serie A",
-        "url": "https://en.legaseriea.it/serie-a",
-    },
-    {
-        "id": "fifa-world-cup",
-        "label": "Coupe du monde FIFA",
-        "url": "https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/match-center",
-    },
-    {
-        "id": "fifa-world-cup-qualifiers",
-        "label": "Qualifications Coupe du monde FIFA",
-        "url": "https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/qualifiers",
-    },
-    {
-        "id": "euro-qualifiers",
-        "label": "Qualifications Euro",
-        "url": "https://www.uefa.com/european-qualifiers/fixtures-results/",
-    },
-    {
-        "id": "uefa-nations-league",
-        "label": "UEFA Nations League",
-        "url": "https://www.uefa.com/uefanationsleague/fixtures-results/",
-    },
-    {
-        "id": "afcon",
-        "label": "Coupe d’Afrique des Nations",
-        "url": "https://www.cafonline.com/afcon2025/",
-    },
-    {
-        "id": "copa-america",
-        "label": "Copa América",
-        "url": "https://copaamerica.com/en/",
-    },
-    {
-        "id": "gold-cup",
-        "label": "Gold Cup",
-        "url": "https://www.concacaf.com/",
-    },
-    {
-        "id": "asian-cup",
-        "label": "Coupe d’Asie AFC",
-        "url": "https://www.the-afc.com/en/",
-    },
+    {key: source[key] for key in ("id", "label", "url")}
+    for source in MATCH_SOURCES
+    if source["adapter"] == "sports-event-jsonld"
 ]
+PREMIER_LEAGUE_SOURCE = next(
+    {key: source[key] for key in ("id", "label", "url")}
+    for source in MATCH_SOURCES
+    if source["adapter"] == "premier-league-api"
+)
+UEFA_SOURCE_CONFIG = next(
+    source for source in MATCH_SOURCES if source["adapter"] == "uefa-matches-api"
+)
 
 
 class JsonLdParser(HTMLParser):
@@ -155,6 +109,28 @@ def parse_event_date(value: object) -> datetime | None:
     return parsed.astimezone(timezone.utc)
 
 
+def current_match_window(
+    now: datetime | None = None,
+) -> tuple[datetime, datetime]:
+    start = now or datetime.now(timezone.utc)
+    if start.tzinfo is None:
+        start = start.replace(tzinfo=timezone.utc)
+    start = start.astimezone(timezone.utc)
+    return start, start + MATCH_WINDOW
+
+
+def is_upcoming(
+    kickoff: datetime,
+    status: str,
+    window_start: datetime,
+    window_end: datetime,
+) -> bool:
+    return (
+        status == "Not Started"
+        and window_start < kickoff <= window_end
+    )
+
+
 def team_name(value: object) -> str | None:
     if isinstance(value, dict):
         name = value.get("name")
@@ -180,7 +156,13 @@ def event_status(value: object) -> str:
         return "Match Finished"
     if "inprogress" in normalized or "in_progress" in normalized or "live" in normalized:
         return "In Play"
-    return "Not Started"
+    if "postponed" in normalized:
+        return "Postponed"
+    if "cancelled" in normalized or "canceled" in normalized:
+        return "Cancelled"
+    if "scheduled" in normalized or "notstarted" in normalized:
+        return "Not Started"
+    return "Status unavailable"
 
 
 def event_to_match(event: dict, source: dict) -> dict | None:
@@ -190,12 +172,13 @@ def event_to_match(event: dict, source: dict) -> dict | None:
     if kickoff is None or home is None or away is None:
         return None
 
+    kickoff_local = kickoff.astimezone(LOCAL_TZ)
     match = {
         "idEvent": f"{source['id']}-{event.get('identifier') or kickoff.isoformat()}-{home}-{away}",
         "strHomeTeam": home,
         "strAwayTeam": away,
-        "dateEvent": kickoff.date().isoformat(),
-        "strTime": kickoff.strftime("%H:%M UTC"),
+        "dateEvent": kickoff_local.date().isoformat(),
+        "strTime": kickoff_local.strftime("%H:%M GMT+1"),
         "strCompetition": source["label"],
         "strLeague": source["label"],
         "strCountry": "",
@@ -213,7 +196,13 @@ def event_to_match(event: dict, source: dict) -> dict | None:
     return match
 
 
-def collect_official_page(source: dict) -> tuple[list[dict], dict]:
+def collect_official_page(
+    source: dict,
+    window_start: datetime | None = None,
+    window_end: datetime | None = None,
+) -> tuple[list[dict], dict]:
+    if window_start is None or window_end is None:
+        window_start, window_end = current_match_window()
     try:
         html = fetch(source["url"]).decode("utf-8", "replace")
     except (OSError, urllib.error.URLError, RuntimeError) as error:
@@ -226,7 +215,16 @@ def collect_official_page(source: dict) -> tuple[list[dict], dict]:
             match = event_to_match(event, source)
             if match:
                 valid_events += 1
-                if DATE_FROM <= datetime.fromisoformat(match["dateEvent"]).date() <= DATE_TO:
+                kickoff = parse_event_date(event.get("startDate"))
+                if (
+                    kickoff is not None
+                    and is_upcoming(
+                        kickoff,
+                        match["strStatus"],
+                        window_start,
+                        window_end,
+                    )
+                ):
                     matches.append(match)
 
     if valid_events:
@@ -239,12 +237,13 @@ def collect_official_page(source: dict) -> tuple[list[dict], dict]:
     }
 
 
-def collect_premier_league() -> tuple[list[dict], dict, dict[str, dict]]:
-    source = {
-        "id": "premier-league",
-        "label": "Premier League",
-        "url": "https://www.premierleague.com/",
-    }
+def collect_premier_league(
+    window_start: datetime | None = None,
+    window_end: datetime | None = None,
+) -> tuple[list[dict], dict, dict[str, dict]]:
+    if window_start is None or window_end is None:
+        window_start, window_end = current_match_window()
+    source = PREMIER_LEAGUE_SOURCE
     try:
         seasons_url = "https://api.premierleague.com/football/competitions/1/compseasons?page=0&pageSize=10"
         seasons_data = json.loads(fetch(seasons_url))
@@ -288,33 +287,20 @@ def collect_premier_league() -> tuple[list[dict], dict, dict[str, dict]]:
         else:
             home_score = away_score = None
 
-        if kickoff_date.date() < DATE_FROM or kickoff_date.date() > DATE_TO:
+        kickoff_local = kickoff_date.astimezone(LOCAL_TZ)
+        if not is_upcoming(kickoff_date, "Not Started" if status == "U" else "", window_start, window_end):
             continue
-        if completed:
-            display_status = "Match Finished"
-        elif status == "U":
-            display_status = "Not Started"
-        elif status in {"L", "1H", "2H", "HT", "ET"}:
-            display_status = "In Play"
-        elif status == "P":
-            display_status = "Postponed"
-        elif status == "S":
-            display_status = "Suspended"
-        else:
-            display_status = "Status unavailable"
         all_matches.append(
             {
                 "idEvent": f"pl-{int(fixture['id'])}",
                 "strHomeTeam": home,
                 "strAwayTeam": away,
-                "dateEvent": kickoff_date.date().isoformat(),
-                "strTime": kickoff_date.strftime("%H:%M UTC"),
+                "dateEvent": kickoff_local.date().isoformat(),
+                "strTime": kickoff_local.strftime("%H:%M GMT+1"),
                 "strCompetition": source["label"],
                 "strLeague": source["label"],
                 "strCountry": "England",
-                "strStatus": display_status,
-                "intHomeScore": home_score,
-                "intAwayScore": away_score,
+                "strStatus": "Not Started",
                 "sourceUrl": source["url"],
             }
         )
@@ -337,29 +323,174 @@ def collect_premier_league() -> tuple[list[dict], dict, dict[str, dict]]:
     return all_matches, {**source, "status": "ok", "matchCount": len(all_matches)}, stats
 
 
+def uefa_team_name(team: object) -> str | None:
+    if not isinstance(team, dict):
+        return None
+    translations = team.get("translations")
+    if isinstance(translations, dict):
+        for field in ("displayName", "displayOfficialName", "shortName"):
+            names = translations.get(field)
+            if isinstance(names, dict):
+                for language in ("EN", "FR"):
+                    name = names.get(language)
+                    if isinstance(name, str) and name.strip():
+                        return repair_text(name.strip())
+    return team_name(team.get("internationalName") or team.get("name"))
+
+
+def collect_uefa_champions_league(
+    window_start: datetime | None = None,
+    window_end: datetime | None = None,
+) -> tuple[list[dict], dict]:
+    if window_start is None or window_end is None:
+        window_start, window_end = current_match_window()
+    source = {
+        key: UEFA_SOURCE_CONFIG[key]
+        for key in ("id", "label", "url")
+    }
+
+    start_local = window_start.astimezone(LOCAL_TZ)
+    end_local = window_end.astimezone(LOCAL_TZ)
+    season_year = start_local.year + (1 if start_local.month >= 7 else 0)
+    query = urllib.parse.urlencode({
+        "competitionId": UEFA_SOURCE_CONFIG["competitionId"],
+        "seasonYear": season_year,
+        "fromDate": start_local.date().isoformat(),
+        "toDate": end_local.date().isoformat(),
+        "offset": 0,
+        "limit": 100,
+    })
+    endpoint = f"https://match.uefa.com/v5/matches?{query}"
+
+    try:
+        data = json.loads(fetch(endpoint))
+    except (OSError, urllib.error.URLError, RuntimeError, ValueError) as error:
+        return [], {
+            **source,
+            "status": "unavailable",
+            "matchCount": 0,
+            "detail": str(error),
+        }
+
+    if not isinstance(data, list):
+        return [], {
+            **source,
+            "status": "unavailable",
+            "matchCount": 0,
+            "detail": "Le flux UEFA a renvoyé un format inattendu.",
+        }
+
+    matches = []
+    for event in data:
+        if not isinstance(event, dict):
+            continue
+        kickoff_data = event.get("kickOffTime")
+        kickoff = parse_event_date(
+            kickoff_data.get("dateTime") if isinstance(kickoff_data, dict) else None
+        )
+        home = uefa_team_name(event.get("homeTeam"))
+        away = uefa_team_name(event.get("awayTeam"))
+        if (
+            kickoff is None
+            or home is None
+            or away is None
+            or not is_upcoming(
+                kickoff,
+                "Not Started" if event.get("status") == "UPCOMING" else "",
+                window_start,
+                window_end,
+            )
+        ):
+            continue
+
+        match_id = event.get("id")
+        if match_id is None:
+            continue
+        kickoff_local = kickoff.astimezone(LOCAL_TZ)
+        matches.append({
+            "idEvent": f"uefa-ucl-{match_id}",
+            "strHomeTeam": home,
+            "strAwayTeam": away,
+            "dateEvent": kickoff_local.date().isoformat(),
+            "strTime": kickoff_local.strftime("%H:%M GMT+1"),
+            "strCompetition": source["label"],
+            "strLeague": source["label"],
+            "strCountry": "Europe",
+            "strStatus": "Not Started",
+            "sourceUrl": f"https://www.uefa.com/uefachampionsleague/match/{match_id}/",
+        })
+
+    return matches, {
+        **source,
+        "status": "ok" if matches else "no_public_match_data",
+        "matchCount": len(matches),
+        **({} if matches else {
+            "detail": "Aucun match UEFA Champions League à venir dans la fenêtre de cinq jours."
+        }),
+    }
+
+
+def deduplicate_matches(matches: list[dict]) -> list[dict]:
+    unique_matches = []
+    seen_ids = set()
+    seen_fixtures = set()
+    for match in matches:
+        event_id = match["idEvent"]
+        fixture = (
+            tuple(sorted((
+                " ".join(
+                    unicodedata.normalize("NFKD", match["strHomeTeam"])
+                    .encode("ascii", "ignore").decode("ascii").casefold().split()
+                ),
+                " ".join(
+                    unicodedata.normalize("NFKD", match["strAwayTeam"])
+                    .encode("ascii", "ignore").decode("ascii").casefold().split()
+                ),
+            ))),
+            match["dateEvent"],
+        )
+        if event_id in seen_ids or fixture in seen_fixtures:
+            continue
+        seen_ids.add(event_id)
+        seen_fixtures.add(fixture)
+        unique_matches.append(match)
+    return unique_matches
+
+
 def main() -> int:
+    window_start, window_end = current_match_window()
+    target_day = window_start.astimezone(LOCAL_TZ).date()
     with ThreadPoolExecutor(max_workers=8) as executor:
-        page_results = list(executor.map(collect_official_page, OFFICIAL_PAGES))
+        page_results = list(
+            executor.map(
+                collect_official_page,
+                OFFICIAL_PAGES,
+                repeat(window_start),
+                repeat(window_end),
+            )
+        )
     page_matches = [match for matches, _ in page_results for match in matches]
     page_sources = [source for _, source in page_results]
-    pl_matches, pl_source, team_stats = collect_premier_league()
+    pl_matches, pl_source, team_stats = collect_premier_league(window_start, window_end)
+    ucl_matches, ucl_source = collect_uefa_champions_league(window_start, window_end)
 
-    all_matches = {}
-    for match in [*pl_matches, *page_matches]:
-        all_matches[match["idEvent"]] = match
+    all_matches = deduplicate_matches([*pl_matches, *page_matches, *ucl_matches])
 
-    sources = [pl_source, *page_sources]
+    sources = [pl_source, *page_sources, ucl_source]
     successful_sources = sum(source["status"] == "ok" for source in sources)
-    if successful_sources == 0:
-        print("No official source returned usable match data; keeping the previous snapshot.", file=sys.stderr)
-        return 1
 
     snapshot = {
-        "updatedAt": UTC_NOW.isoformat(),
-        "coverage": "partial" if any(source["status"] != "ok" for source in sources) else "complete",
+        "matchDay": target_day.isoformat(),
+        "windowDays": MATCH_WINDOW.days,
+        "updatedAt": datetime.now(timezone.utc).isoformat(),
+        "coverage": (
+            "unavailable" if successful_sources == 0 else
+            "partial" if any(source["status"] != "ok" for source in sources) else
+            "complete"
+        ),
         "sources": sources,
         "matches": sorted(
-            all_matches.values(),
+            all_matches,
             key=lambda match: (match["dateEvent"], match["strTime"], match["strLeague"]),
         ),
         "teamStats": team_stats,

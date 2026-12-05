@@ -1,0 +1,122 @@
+{
+  "matchSources": [
+    {
+      "id": "premier-league",
+      "label": "Premier League",
+      "adapter": "premier-league-api",
+      "url": "https://www.premierleague.com/"
+    },
+    {
+      "id": "laliga",
+      "label": "LaLiga",
+      "adapter": "sports-event-jsonld",
+      "url": "https://www.laliga.com/en-GB/laliga-easports/results"
+    },
+    {
+      "id": "bundesliga",
+      "label": "Bundesliga",
+      "adapter": "sports-event-jsonld",
+      "url": "https://www.bundesliga.com/en/bundesliga/matchday"
+    },
+    {
+      "id": "ligue-1",
+      "label": "Ligue 1",
+      "adapter": "sports-event-jsonld",
+      "url": "https://ligue1.com/en/competitions/ligue1-mcdonalds/fixtures-results"
+    },
+    {
+      "id": "serie-a",
+      "label": "Serie A",
+      "adapter": "sports-event-jsonld",
+      "url": "https://en.legaseriea.it/serie-a"
+    },
+    {
+      "id": "fifa-world-cup",
+      "label": "Coupe du monde FIFA",
+      "adapter": "sports-event-jsonld",
+      "url": "https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/match-center"
+    },
+    {
+      "id": "fifa-world-cup-qualifiers",
+      "label": "Qualifications Coupe du monde FIFA",
+      "adapter": "sports-event-jsonld",
+      "url": "https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/qualifiers"
+    },
+    {
+      "id": "euro-qualifiers",
+      "label": "Qualifications Euro",
+      "adapter": "sports-event-jsonld",
+      "url": "https://www.uefa.com/european-qualifiers/fixtures-results/"
+    },
+    {
+      "id": "uefa-nations-league",
+      "label": "UEFA Nations League",
+      "adapter": "sports-event-jsonld",
+      "url": "https://www.uefa.com/uefanationsleague/fixtures-results/"
+    },
+    {
+      "id": "uefa-champions-league",
+      "label": "UEFA Champions League",
+      "adapter": "uefa-matches-api",
+      "url": "https://www.uefa.com/uefachampionsleague/fixtures-results/",
+      "competitionId": 1
+    },
+    {
+      "id": "afcon",
+      "label": "Coupe d’Afrique des Nations",
+      "adapter": "sports-event-jsonld",
+      "url": "https://www.cafonline.com/afcon2025/"
+    },
+    {
+      "id": "copa-america",
+      "label": "Copa América",
+      "adapter": "sports-event-jsonld",
+      "url": "https://copaamerica.com/en/"
+    },
+    {
+      "id": "gold-cup",
+      "label": "Gold Cup",
+      "adapter": "sports-event-jsonld",
+      "url": "https://www.concacaf.com/"
+    },
+    {
+      "id": "asian-cup",
+      "label": "Coupe d’Asie AFC",
+      "adapter": "sports-event-jsonld",
+      "url": "https://www.the-afc.com/en/"
+    }
+  ],
+  "expertSources": [
+    {
+      "id": "footballpredictions",
+      "label": "FootballPredictions.NET",
+      "adapter": "footballpredictions-jsonld",
+      "url": "https://footballpredictions.net/",
+      "schedulePages": [
+        "https://footballpredictions.net/football-predictions-free-betting-tips",
+        "https://footballpredictions.net/football-predictions-free-betting-tips-tomorrow"
+      ]
+    },
+    {
+      "id": "football-whispers",
+      "label": "Football Whispers",
+      "adapter": "manual",
+      "url": "https://footballwhispers.com/blog/todays-betting-tips/",
+      "detail": "Page publique consultable, mais aucun extracteur validé de pronostic 1N2."
+    },
+    {
+      "id": "forebet",
+      "label": "Forebet",
+      "adapter": "manual",
+      "url": "https://www.forebet.com/en/football-tips-and-predictions-for-today",
+      "detail": "La page a répondu HTTP 403 lors de la vérification; aucune protection n’est contournée."
+    },
+    {
+      "id": "predictz",
+      "label": "PredictZ",
+      "adapter": "manual",
+      "url": "https://www.predictz.com/predictions/",
+      "detail": "Accès public refusé / robots.txt restrictif; aucune collecte automatique n’est tentée."
+    }
+  ]
+}

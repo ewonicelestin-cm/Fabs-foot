@@ -1,5 +1,6 @@
 import React from "react";
 import { AnalyzedMatch } from "../types";
+import { getCurrentGmtPlusOneDateKey } from "../services/api";
 import { TrendingUp, Trophy } from "lucide-react";
 
 interface HeroProps {
@@ -13,11 +14,13 @@ export const Hero: React.FC<HeroProps> = ({
   averagePotential,
   featuredMatch,
 }) => {
-  const todayDate = new Date().toLocaleDateString('fr-FR', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric'
+  const [year, month, day] = getCurrentGmtPlusOneDateKey().split("-").map(Number);
+  const todayDate = new Date(Date.UTC(year, month - 1, day, 12)).toLocaleDateString("fr-FR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
   });
 
   return (
@@ -42,15 +45,17 @@ export const Hero: React.FC<HeroProps> = ({
         <div className="hero-metrics">
           <div className="metric-pill">
             <Trophy size={16} />
-            <span>Matchs du jour</span>
+            <span>Matchs à venir · 5 jours</span>
             <strong>{matches.length}</strong>
           </div>
 
-          <div className="metric-pill primary">
-            <TrendingUp size={16} />
-            <span>Potentiel moyen</span>
-            <strong>{averagePotential}</strong>
-          </div>
+          {matches.length > 0 && (
+            <div className="metric-pill primary">
+              <TrendingUp size={16} />
+              <span>Potentiel moyen</span>
+              <strong>{averagePotential}</strong>
+            </div>
+          )}
 
           {featuredMatch && (
             <div className="metric-pill">

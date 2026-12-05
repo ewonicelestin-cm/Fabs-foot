@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { AnalyzedMatch } from "../types";
+import { AnalyzedMatch, ExpertDataSource } from "../types";
 import { ExternalLink, Scale, ShieldCheck } from "lucide-react";
 import { getMatchStatusLabel } from "../services/matchStatus";
 
@@ -7,13 +7,17 @@ interface PredictionComparatorProps {
   matches: AnalyzedMatch[];
   onSelect: (item: AnalyzedMatch) => void;
   lastUpdated: string;
+  expertSources: ExpertDataSource[];
+  expertUpdatedAt: string | null;
 }
 
 type ExpertPick = "" | "Domicile" | "Nul" | "Extérieur";
 
 const AI_FALLBACK_VALUE = "__ai_fallback__";
+const AUTO_SOURCE_VALUE = "__auto_source__";
+type StoredExpertPick = ExpertPick | typeof AI_FALLBACK_VALUE;
 
-const expertSources = [
+const expertSourceLinks = [
   {
     id: "football-whispers",
     name: "Football Whispers",
@@ -44,9 +48,11 @@ export const PredictionComparator: React.FC<PredictionComparatorProps> = ({
   matches,
   onSelect,
   lastUpdated,
+  expertSources,
+  expertUpdatedAt,
 }) => {
   const [selectedMatchId, setSelectedMatchId] = useState(matches[0]?.match.idEvent || "");
-  const [expertPicks, setExpertPicks] = useState<Record<string, Record<string, ExpertPick>>>(() => {
+  const [expertPicks, setExpertPicks] = useState<Record<string, Record<string, StoredExpertPick>>>(() => {
     try {
       const saved = localStorage.getItem("fabs_foot_expert_picks");
       return saved ? JSON.parse(saved) : {};
@@ -83,10 +89,11 @@ export const PredictionComparator: React.FC<PredictionComparatorProps> = ({
       <div className="source-transparency" role="note">
         <ShieldCheck size={19} />
         <span>
-          Les sélections tierces restent hébergées par leurs éditeurs et ne sont pas importées automatiquement.
-          Chaque source affiche un choix IA de secours jusqu’à ce que vous releviez manuellement son pronostic 1N2.
-          Le secours n’est jamais attribué au site ; les choix saisis restent dans ce navigateur.
-          Données du modèle mises à jour : {lastUpdated || "date indisponible"}.
+          Les matchs publiés par FootballPredictions.NET et ses pronostics 1N2 explicitement libellés sont actualisés
+          automatiquement. Les autres sources restent en lien manuel si leur accès ou leur format ne permet pas une
+          extraction fiable. Le secours IA n’est jamais attribué à un site ; vos choix manuels restent dans ce navigateur.
+          Collecte experte : {expertUpdatedAt ? new Date(expertUpdatedAt).toLocaleString() : "indisponible"} ·
+          Données officielles : {lastUpdated || "date indisponible"}.
         </span>
       </div>
 
@@ -152,8 +159,24 @@ export const PredictionComparator: React.FC<PredictionComparatorProps> = ({
               )}
             </article>
 
-            {expertSources.map((source) => {
-              const expertPick = expertPicks[currentMatch.match.idEvent]?.[source.id] || "";
+            {expertSourceLinks.map((source) => {
+              const savedPick = expertPicks[currentMatch.match.idEvent]?.[source.id];
+              const automaticPick = currentMatch.match.expertPredictions?.find(
+                (prediction) => prediction.sourceId === source.id,
+              );
+              const expertPick = savedPick
+                ? savedPick === AI_FALLBACK_VALUE ? "" : savedPick
+                : automaticPick?.selection ?? "";
+              const selectedValue = savedPick ??
+                (automaticPick ? AUTO_SOURCE_VALUE : AI_FALLBACK_VALUE);
+              const sourceStatus = expertSources.find((item) => item.id === source.id);
+              const sourceStatusLabel = sourceStatus?.status === "ok"
+                ? "Collecte automatique active"
+                : sourceStatus?.status === "manual_only"
+                  ? "Consultation manuelle uniquement"
+                  : sourceStatus?.status === "no_public_match_data"
+                    ? "Aucune donnée publique exploitable"
+                    : "Collecte indisponible";
               const comparisonPick = expertPick || currentMatch.prediction.winner;
               const agreesWithAi = comparisonPick === currentMatch.prediction.winner;
               return (
@@ -164,22 +187,41 @@ export const PredictionComparator: React.FC<PredictionComparatorProps> = ({
                 </div>
                 <h3>{source.name}</h3>
                 <p>{source.description}</p>
+                <p className="source-status">
+                  {sourceStatusLabel}{sourceStatus?.detail ? ` · ${sourceStatus.detail}` : ""}
+                </p>
                 <p className="source-notice">
-                  {expertPick
-                    ? "Sélection 1N2 enregistrée manuellement pour cette source."
-                    : `Estimation IA de secours : ${currentMatch.prediction.winner}. Ce n’est pas le pronostic du site.`}
+                  {savedPick && savedPick !== AI_FALLBACK_VALUE
+                    ? "Sélection 1N2 saisie manuellement."
+                    : savedPick === AI_FALLBACK_VALUE
+                      ? `Estimation IA de secours : ${currentMatch.prediction.winner}. Ce n’est pas le pronostic du site.`
+                      : automaticPick
+                        ? `Pronostic 1N2 importé de la page éditeur : ${automaticPick.selection}.`
+                        : `Aucun pronostic 1N2 vérifié pour ce match. Secours IA : ${currentMatch.prediction.winner}.`}
                 </p>
                 <label className="expert-pick-label">
                   Pronostic comparé
                   <select
-                    value={expertPick || AI_FALLBACK_VALUE}
+                    value={selectedValue}
                     onChange={(event) => {
                       const pick = event.currentTarget.value;
-                      if (pick === AI_FALLBACK_VALUE) {
+                      if (pick === AUTO_SOURCE_VALUE) {
                         setExpertPicks((previous) => {
                           const nextMatchPicks = { ...previous[currentMatch.match.idEvent] };
                           delete nextMatchPicks[source.id];
                           return { ...previous, [currentMatch.match.idEvent]: nextMatchPicks };
+                        });
+                        return;
+                      }
+                      if (pick === AI_FALLBACK_VALUE) {
+                        setExpertPicks((previous) => {
+                          return {
+                            ...previous,
+                            [currentMatch.match.idEvent]: {
+                              ...previous[currentMatch.match.idEvent],
+                              [source.id]: AI_FALLBACK_VALUE,
+                            },
+                          };
                         });
                         return;
                       }
@@ -193,6 +235,11 @@ export const PredictionComparator: React.FC<PredictionComparatorProps> = ({
                       }));
                     }}
                   >
+                    {automaticPick && (
+                      <option value={AUTO_SOURCE_VALUE}>
+                        Pronostic importé : {automaticPick.selection}
+                      </option>
+                    )}
                     <option value={AI_FALLBACK_VALUE}>Estimation IA de secours (pas le choix du site)</option>
                     <option value="Domicile">Victoire domicile</option>
                     <option value="Nul">Match nul</option>
@@ -204,17 +251,17 @@ export const PredictionComparator: React.FC<PredictionComparatorProps> = ({
                     ? agreesWithAi
                       ? "Même choix que l’IA"
                       : "Choix différent de l’IA"
-                    : "Estimation IA de secours · non confirmée par le site"}
+                    : "Aucun choix expert vérifié à comparer"}
                 </p>
-                <a href={source.url} target="_blank" rel="noopener noreferrer">
-                  Consulter les pronostics du site <ExternalLink size={14} />
+                <a href={automaticPick?.sourceUrl || source.url} target="_blank" rel="noopener noreferrer">
+                  {automaticPick ? "Ouvrir la prédiction publiée" : "Consulter les pronostics du site"} <ExternalLink size={14} />
                 </a>
               </article>
             );})}
           </section>
           <p className="source-disclaimer">
-            Les sources externes peuvent ne pas couvrir cette rencontre. Les liens ouvrent leurs pages de pronostics
-            quotidiennes ; aucune sélection n’est attribuée à ces sites sans vérification sur leur page.
+            Les cartes issues d’un site expert sont signalées comme non confirmées par l’organisateur officiel.
+            Seuls les choix explicitement publiés sont attribués à leur source; les autres valeurs restent des estimations IA.
           </p>
         </>
       ) : (
