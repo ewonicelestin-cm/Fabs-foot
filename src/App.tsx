@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
-import { AnalyzedMatch, ExpertDataSource } from "./types";
+import { AnalyzedMatch, ExpertDataSource, Match } from "./types";
 import {
   getOfficialMatchData,
   getExpertPredictionData,
@@ -20,6 +20,7 @@ import { Navigation, RubricId } from "./components/Navigation";
 import { PronosticsCenter } from "./components/PronosticsCenter";
 import { PersonalSpace } from "./components/PersonalSpace";
 import { PredictionComparator } from "./components/PredictionComparator";
+import { ExpertMatches } from "./components/ExpertMatches";
 import { TopPicks } from "./components/TopPicks";
 import { getMatchStatusCategory } from "./services/matchStatus";
 import { getTopFourPicks } from "./services/topPicks";
@@ -33,6 +34,7 @@ function App() {
   const [lastUpdated, setLastUpdated] = useState<string>("");
   const [coverageNotice, setCoverageNotice] = useState<string>("");
   const [expertSources, setExpertSources] = useState<ExpertDataSource[]>([]);
+  const [expertFixtures, setExpertFixtures] = useState<Match[]>([]);
   const [expertUpdatedAt, setExpertUpdatedAt] = useState<string | null>(null);
   const [darkMode, setDarkMode] = useState<boolean>(true);
   const [activeRubric, setActiveRubric] = useState<RubricId>("accueil");
@@ -160,6 +162,7 @@ function App() {
       }
       const fixtures = mergeOfficialAndExpertFixtures(officialData.matches, expertData.fixtures);
       setExpertSources(expertData.sources);
+      setExpertFixtures(expertData.fixtures);
       setExpertUpdatedAt(expertData.updatedAt);
       const unavailableSources = officialData.sources.filter((source) => source.status !== "ok");
       setCoverageNotice(
@@ -330,7 +333,7 @@ function App() {
           <div className="rubric-view">
             <div className="rubric-view-header">
               <h2><CalendarIcon size={22} /> Calendrier Intelligent</h2>
-              <p>Rencontres officielles confirmées prévues dans les cinq prochains jours (GMT+1).</p>
+              <p>Rencontres des calendriers officiels et publications expertes dans les cinq prochains jours (GMT+1).</p>
             </div>
             {matches.length === 0 ? (
               <div className="message">Aucun calendrier disponible.</div>
@@ -373,6 +376,16 @@ function App() {
             lastUpdated={lastUpdated}
             expertSources={expertSources}
             expertUpdatedAt={expertUpdatedAt}
+          />
+        );
+      }
+
+      case "sites-experts": {
+        return (
+          <ExpertMatches
+            fixtures={expertFixtures}
+            sources={expertSources}
+            updatedAt={expertUpdatedAt}
           />
         );
       }

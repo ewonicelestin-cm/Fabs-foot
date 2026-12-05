@@ -11,7 +11,8 @@ import {
   Search,
   History,
   UserCheck,
-  Scale
+  Scale,
+  Globe2,
 } from "lucide-react";
 
 export type RubricId =
@@ -26,7 +27,8 @@ export type RubricId =
   | "recherche"
   | "historique"
   | "espace-personnel"
-  | "comparateur";
+  | "comparateur"
+  | "sites-experts";
 
 interface NavigationProps {
   activeRubric: RubricId;
@@ -50,6 +52,7 @@ export const Navigation: React.FC<NavigationProps> = ({
     { id: "historique", label: "Historique", icon: <History size={16} /> },
     { id: "espace-personnel", label: "Espace Personnel", icon: <UserCheck size={16} /> },
     { id: "comparateur", label: "Comparateur", icon: <Scale size={16} /> },
+    { id: "sites-experts", label: "Sites experts", icon: <Globe2 size={16} /> },
   ];
 
   return (

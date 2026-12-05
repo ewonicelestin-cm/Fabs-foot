@@ -1,15 +1,25 @@
-name: Refresh official match data
+name: Refresh selected match data
 
 on:
   schedule:
     - cron: "*/30 * * * *"
   workflow_dispatch:
+    inputs:
+      dataset:
+        description: "Flux à actualiser"
+        required: true
+        type: choice
+        options:
+          - all
+          - official
+          - expert
+        default: all
 
 permissions:
   contents: write
 
 concurrency:
-  group: official-match-data
+  group: match-data-refresh
   cancel-in-progress: true
 
 jobs:
@@ -26,10 +36,15 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Test match source collectors
+        run: python -m unittest discover -s scripts -p "test_*.py"
+
       - name: Refresh public official sources
+        if: github.event_name == 'schedule' || github.event.inputs.dataset == 'all' || github.event.inputs.dataset == 'official'
         run: python scripts/refresh_official_matches.py
 
       - name: Refresh public expert predictions
+        if: github.event_name == 'schedule' || github.event.inputs.dataset == 'all' || github.event.inputs.dataset == 'expert'
         run: python scripts/refresh_expert_predictions.py
 
       - name: Publish changed match snapshots

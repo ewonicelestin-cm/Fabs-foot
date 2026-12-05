@@ -1,7 +1,7 @@
 {
   "matchDay": "2026-12-05",
   "windowDays": 5,
-  "updatedAt": "2026-12-05T17:01:31.608139+00:00",
+  "updatedAt": "2026-12-05T18:03:36.799937+00:00",
   "coverage": "partial",
   "sources": [
     {
@@ -9,7 +9,7 @@
       "label": "Premier League",
       "url": "https://www.premierleague.com/",
       "status": "ok",
-      "matchCount": 5
+      "matchCount": 4
     },
     {
       "id": "laliga",
@@ -23,7 +23,7 @@
       "label": "Bundesliga",
       "url": "https://www.bundesliga.com/en/bundesliga/matchday",
       "status": "ok",
-      "matchCount": 3
+      "matchCount": 2
     },
     {
       "id": "ligue-1",
@@ -114,30 +114,6 @@
     }
   ],
   "matches": [
-    {
-      "idEvent": "bundesliga-2026-12-05T17:30:00+00:00-Eintracht Frankfurt-SV Werder Bremen",
-      "strHomeTeam": "Eintracht Frankfurt",
-      "strAwayTeam": "SV Werder Bremen",
-      "dateEvent": "2026-12-05",
-      "strTime": "18:30 GMT+1",
-      "strCompetition": "Bundesliga",
-      "strLeague": "Bundesliga",
-      "strCountry": "",
-      "strStatus": "Not Started",
-      "sourceUrl": "https://www.bundesliga.com/en/bundesliga/matchday"
-    },
-    {
-      "idEvent": "pl-129061",
-      "strHomeTeam": "Nottingham Forest",
-      "strAwayTeam": "Brighton & Hove Albion",
-      "dateEvent": "2026-12-05",
-      "strTime": "18:30 GMT+1",
-      "strCompetition": "Premier League",
-      "strLeague": "Premier League",
-      "strCountry": "England",
-      "strStatus": "Not Started",
-      "sourceUrl": "https://www.premierleague.com/"
-    },
     {
       "idEvent": "pl-129055",
       "strHomeTeam": "Brentford",
