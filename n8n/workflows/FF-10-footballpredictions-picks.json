@@ -1,0 +1,164 @@
+{
+  "name": "FF-10 - Collecte des pronostics FootballPredictions.NET",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 2
+            }
+          ]
+        }
+      },
+      "name": "Refresh Match Predictions",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://footballpredictions.net/football-predictions-free-betting-tips",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "name": "Fetch Upcoming Match Index",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nconst html = typeof response.data === 'string' ? response.data : typeof response.body === 'string' ? response.body : '';\nif (!html) throw new Error('FootballPredictions.NET returned no HTML body.');\nconst scripts = [...html.matchAll(/<script[^>]*type=['\\\"]application\\/ld\\+json['\\\"][^>]*>([\\s\\S]*?)<\\/script>/gi)];\nconst events = new Map();\nfunction visit(value) {\n  if (!value || typeof value !== 'object') return;\n  if (Array.isArray(value)) { value.forEach(visit); return; }\n  const type = Array.isArray(value['@type']) ? value['@type'] : [value['@type']];\n  if (type.includes('SportsEvent') && typeof value.url === 'string' && value.url.includes('footballpredictions.net/')) {\n    const start = Date.parse(value.startDate || '');\n    const now = Date.now();\n    if (Number.isFinite(start) && start >= now - 60 * 60 * 1000 && start <= now + 36 * 60 * 60 * 1000) {\n      events.set(value.url, { articleUrl: value.url, homeTeam: value.homeTeam?.name || '', awayTeam: value.awayTeam?.name || '', dateEvent: value.startDate });\n    }\n  }\n  Object.values(value).forEach(visit);\n}\nfor (const script of scripts) {\n  try { visit(JSON.parse(script[1])); } catch (error) { console.log('Skipping malformed source JSON-LD:', error.message); }\n}\nreturn [...events.values()].slice(0, 40).map(event => ({ json: event }));"
+      },
+      "name": "Find Today's Match Articles",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.articleUrl }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "name": "Fetch Match Prediction",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nconst html = typeof response.data === 'string' ? response.data : typeof response.body === 'string' ? response.body : '';\nif (!html) throw new Error('FootballPredictions.NET match page returned no HTML body.');\nconst sourceUrl = html.match(/<link[^>]*rel=['\\\"]canonical['\\\"][^>]*href=['\\\"]([^'\\\"]+)/i)?.[1] || '';\nconst text = html\n  .replace(/<svg\\b[\\s\\S]*?<\\/svg>/gi, ' ')\n  .replace(/<script\\b[\\s\\S]*?<\\/script>/gi, ' ')\n  .replace(/<style\\b[\\s\\S]*?<\\/style>/gi, ' ')\n  .replace(/<[^>]+>/g, ' ')\n  .replace(/&amp;/g, '&').replace(/&#0*39;|&apos;/g, \"'\").replace(/&nbsp;/g, ' ')\n  .replace(/\\s+/g, ' ');\nconst pick = text.match(/Full-Time Result Prediction\\s*👉\\s*([\\p{L}][\\p{L} .'-]{0,60}?)(?=\\s+(?:1xbet|BC\\.game|Inscrivez|Obtenez|\\d+\\.\\d+|Our predictions))/iu)?.[1]?.trim();\nif (!pick) return [];\nconst scripts = [...html.matchAll(/<script[^>]*type=['\\\"]application\\/ld\\+json['\\\"][^>]*>([\\s\\S]*?)<\\/script>/gi)];\nlet homeTeam = '', awayTeam = '';\nfor (const script of scripts) {\n  try {\n    const data = JSON.parse(script[1]);\n    if (data['@type'] === 'SportsEvent' && Array.isArray(data.competitor)) {\n      homeTeam = data.competitor[0]?.name || '';\n      awayTeam = data.competitor[1]?.name || '';\n      if (homeTeam && awayTeam) break;\n    }\n  } catch (error) { console.log('Skipping malformed match JSON-LD:', error.message); }\n}\nif (!homeTeam || !awayTeam) return [];\nconst result = /^draw$/i.test(pick) ? 'Nul' : pick.toLowerCase() === homeTeam.toLowerCase() ? 'Domicile' : pick.toLowerCase() === awayTeam.toLowerCase() ? 'Extérieur' : null;\nif (!result) return [];\nconst published = html.match(/<meta[^>]*property=['\\\"]article:published_time['\\\"][^>]*content=['\\\"]([^'\\\"]+)/i)?.[1]\n  || text.match(/\\b(\\d{2}:\\d{2})\\s+(\\d{2})\\/(\\d{2})\\/(\\d{4})\\b/);\nconst publishedAt = typeof published === 'string' && published.includes('T') ? published : published ? `${published[4]}-${published[3]}-${published[2]}T${published[1]}:00:00Z` : new Date().toISOString();\nreturn [{ json: {\n  sourceName: 'FootballPredictions.NET', sourceUrl, homeTeam, awayTeam,\n  market: '1N2 - Full-Time Result', choice: result, publishedAt\n}}];"
+      },
+      "name": "Extract Published 1N2 Pick",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:4000/api/expert-predictions",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {}
+      },
+      "name": "Store Expert Pick",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Refresh Match Predictions": {
+      "main": [
+        [
+          {
+            "node": "Fetch Upcoming Match Index",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Upcoming Match Index": {
+      "main": [
+        [
+          {
+            "node": "Find Today's Match Articles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Today's Match Articles": {
+      "main": [
+        [
+          {
+            "node": "Fetch Match Prediction",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Match Prediction": {
+      "main": [
+        [
+          {
+            "node": "Extract Published 1N2 Pick",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Published 1N2 Pick": {
+      "main": [
+        [
+          {
+            "node": "Store Expert Pick",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

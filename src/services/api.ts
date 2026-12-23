@@ -7,6 +7,7 @@ import {
   News,
   OfficialMatchData,
 } from "../types";
+import staticOfficialMatches from "../../public/data/official-matches.json";
 
 /**
  * GENERATE DYNAMIC NEWS
@@ -61,35 +62,91 @@ export function emptyStats(): TeamStats {
   };
 }
 
+function isOfficialMatchData(data: unknown): data is OfficialMatchData {
+  if (!data || typeof data !== "object") return false;
+
+  return (
+    "updatedAt" in data &&
+    typeof data.updatedAt === "string" &&
+    data.updatedAt.length > 0 &&
+    "coverage" in data &&
+    (data.coverage === "complete" || data.coverage === "partial" || data.coverage === "unavailable") &&
+    "matches" in data &&
+    Array.isArray(data.matches) &&
+    "teamStats" in data &&
+    Boolean(data.teamStats) &&
+    typeof data.teamStats === "object" &&
+    "sources" in data &&
+    Array.isArray(data.sources)
+  );
+}
+
+async function fetchSnapshot(url: string, timeoutMs: number): Promise<OfficialMatchData | null> {
+  try {
+    const response = await fetch(url, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!response.ok) return null;
+
+    const data: unknown = await response.json();
+    return isOfficialMatchData(data) ? data : null;
+  } catch (err) {
+    console.info(`[API] Snapshot indisponible : ${url}`, err);
+    return null;
+  }
+}
+
 export async function getOfficialMatchData(): Promise<OfficialMatchData> {
-  const response = await fetch(`${import.meta.env.BASE_URL}data/official-matches.json`, {
-    cache: "no-store",
-  });
-  if (!response.ok) {
-    throw new Error(`Impossible de charger les données officielles (${response.status}).`);
+  const n8nEndpoint = import.meta.env.VITE_N8N_API_URL;
+  const remoteSnapshotUrl = import.meta.env.VITE_MATCH_SNAPSHOT_URL;
+
+  // 1. Source live optionnelle : le webhook n8n configuré.
+  if (n8nEndpoint) {
+    const live = await fetchSnapshot(n8nEndpoint, 4000);
+    if (live) return live;
   }
 
-  const data: unknown = await response.json();
-  if (
-    !data ||
-    typeof data !== "object" ||
-    !("matches" in data) ||
-    !Array.isArray(data.matches) ||
-    !("teamStats" in data) ||
-    !data.teamStats ||
-    typeof data.teamStats !== "object" ||
-    !("sources" in data) ||
-    !Array.isArray(data.sources)
-  ) {
-    throw new Error("Le fichier des données officielles a un format invalide.");
+  // 2. Snapshot distant publié par la collecte automatisée : indispensable pour que
+  // l'application installée (Android) reçoive les rencontres du jour sans être reconstruite.
+  if (remoteSnapshotUrl) {
+    const remote = await fetchSnapshot(remoteSnapshotUrl, 8000);
+    if (remote) return remote;
   }
 
-  return data as OfficialMatchData;
+  // 3. Snapshot embarqué servi par le site (HTTP local).
+  const local = await fetchSnapshot(`${import.meta.env.BASE_URL}data/official-matches.json`, 8000);
+  if (local) return local;
+
+  // 4. Fallback statique bundled direct (100% garanti sur Android et web)
+  return staticOfficialMatches as unknown as OfficialMatchData;
+}
+
+function normalizeTeamKey(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function buildTeamStatsIndex(teamStats: Record<string, TeamStats>): Map<string, TeamStats> {
+  const index = new Map<string, TeamStats>();
+  for (const [team, stats] of Object.entries(teamStats)) {
+    index.set(normalizeTeamKey(team), stats);
+  }
+  return index;
 }
 
 export function getSnapshotTeamStats(data: OfficialMatchData, teamName: string): TeamStats {
-  const normalized = teamName.trim().toLocaleLowerCase();
-  return data.teamStats[normalized] ?? emptyStats();
+  const teamStats = data.teamStats ?? {};
+  const direct = teamStats[teamName.trim().toLocaleLowerCase()];
+  if (direct) return direct;
+
+  // Tolérance sur les accents et la ponctuation : les noms d'équipes peuvent différer
+  // selon la source (n8n, référence publique) qui a alimenté les statistiques.
+  return buildTeamStatsIndex(teamStats).get(normalizeTeamKey(teamName)) ?? emptyStats();
 }
 
 export function getForm(stats: TeamStats): number {
@@ -106,33 +163,7 @@ export function deriveCompetitionContext(
   competitionName: string = ""
 ): CompetitionContext {
   const normalized = `${homeTeam} ${awayTeam} ${competitionName}`.toLowerCase();
-
-  if (
-    normalized.includes("paris saint-germain") ||
-    normalized.includes("aston villa")
-  ) {
-    return {
-      label: "Super Coupe d’Europe",
-      importance: 96,
-      amplitude: "Très élevée",
-      insight:
-        "Rencontre à forte valeur symbolique avec enjeu majeur pour le prestige continental et la réputation des clubs.",
-    };
-  }
-
-  if (
-    normalized.includes("champions") ||
-    normalized.includes("europa") ||
-    normalized.includes("ligue")
-  ) {
-    return {
-      label: "Compétition européenne",
-      importance: 90,
-      amplitude: "Élevée",
-      insight:
-        "Le niveau de pression est fort, car la qualification et la crédibilité européenne sont en jeu.",
-    };
-  }
+  const label = competitionName.trim() || "Championnat";
 
   if (normalized.includes("finale") || normalized.includes("coupe")) {
     return {
@@ -146,7 +177,7 @@ export function deriveCompetitionContext(
 
   if (normalized.includes("derby") || normalized.includes("classico")) {
     return {
-      label: "Rivalité majeure",
+      label,
       importance: 82,
       amplitude: "Élevée",
       insight:
@@ -155,11 +186,11 @@ export function deriveCompetitionContext(
   }
 
   return {
-    label: competitionName || "Championnat",
-    importance: 72,
-    amplitude: "Standard",
+    label,
+    importance: normalized.includes("finale") ? 88 : 72,
+    amplitude: normalized.includes("finale") ? "Élevée" : "Standard",
     insight:
-      "Le match reste important, mais son enjeu est surtout lié à la position et à la dynamique de la saison.",
+      "Le contexte est dérivé automatiquement de la compétition reçue par n8n et appliqué au moteur de pronostics.",
   };
 }
 

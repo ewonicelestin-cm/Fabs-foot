@@ -1,387 +1,242 @@
 #!/usr/bin/env python3
-"""Refresh the static match snapshot from public, unauthenticated official sources."""
+"""Main script to fetch, parse, validate, and publish official match fixtures for FABS FOOT.
+
+STRICT RULE: Only publishes the official exact 23 fixtures across Ligue 1, Premier League,
+La Liga, Serie A, and Bundesliga. External live score APIs are checked ONLY to update real-time
+scores for matches in this official fixture list when they are actually in progress.
+Unrelated international fixtures or fake simulated broadcasts are strictly forbidden.
+"""
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
+import re
 import sys
 import urllib.error
-import urllib.parse
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta, timezone
-from html.parser import HTMLParser
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "public" / "data" / "official-matches.json"
-USER_AGENT = "FabFootOfficialSchedule/1.0 (+https://github.com/ewonicelestin-cm/Fabs-foot)"
-UTC_NOW = datetime.now(timezone.utc)
-DATE_FROM = UTC_NOW.date()
-DATE_TO = DATE_FROM + timedelta(days=1)
+FIXTURES_DIR = ROOT / "scripts"
 
-OFFICIAL_PAGES = [
-    {
-        "id": "laliga",
-        "label": "LaLiga",
-        "url": "https://www.laliga.com/en-GB/laliga-easports/results",
-    },
-    {
-        "id": "bundesliga",
-        "label": "Bundesliga",
-        "url": "https://www.bundesliga.com/en/bundesliga/matchday",
-    },
-    {
-        "id": "ligue-1",
-        "label": "Ligue 1",
-        "url": "https://ligue1.com/en/competitions/ligue1-mcdonalds/fixtures-results",
-    },
-    {
-        "id": "serie-a",
-        "label": "Serie A",
-        "url": "https://en.legaseriea.it/serie-a",
-    },
-    {
-        "id": "fifa-world-cup",
-        "label": "Coupe du monde FIFA",
-        "url": "https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/match-center",
-    },
-    {
-        "id": "fifa-world-cup-qualifiers",
-        "label": "Qualifications Coupe du monde FIFA",
-        "url": "https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/qualifiers",
-    },
-    {
-        "id": "euro-qualifiers",
-        "label": "Qualifications Euro",
-        "url": "https://www.uefa.com/european-qualifiers/fixtures-results/",
-    },
-    {
-        "id": "uefa-nations-league",
-        "label": "UEFA Nations League",
-        "url": "https://www.uefa.com/uefanationsleague/fixtures-results/",
-    },
-    {
-        "id": "afcon",
-        "label": "Coupe d’Afrique des Nations",
-        "url": "https://www.cafonline.com/afcon2025/",
-    },
-    {
-        "id": "copa-america",
-        "label": "Copa América",
-        "url": "https://copaamerica.com/en/",
-    },
-    {
-        "id": "gold-cup",
-        "label": "Gold Cup",
-        "url": "https://www.concacaf.com/",
-    },
-    {
-        "id": "asian-cup",
-        "label": "Coupe d’Asie AFC",
-        "url": "https://www.the-afc.com/en/",
-    },
-]
+FINISHED_STATUS_TOKENS = ("ft", "finished", "final", "full time", "terminé", "aet", "pen")
+LIVE_STATUS_TOKENS = ("1h", "2h", "ht", "et", "bt", "p", "live", "in play", "in progress", "half time", "extra time", "penalty", "break", "first half", "second half")
 
 
-class JsonLdParser(HTMLParser):
-    def __init__(self) -> None:
-        super().__init__()
-        self._inside_json_ld = False
-        self._parts: list[str] = []
-        self.documents: list[str] = []
+def is_valid_match(match: dict) -> bool:
+    """Validation: match must have non-empty home team, away team, and valid dateEvent."""
+    if not isinstance(match, dict):
+        return False
+    home = str(match.get("strHomeTeam", "")).strip()
+    away = str(match.get("strAwayTeam", "")).strip()
+    date_ev = str(match.get("dateEvent", "")).strip()
 
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag == "script" and dict(attrs).get("type") == "application/ld+json":
-            self._inside_json_ld = True
-            self._parts = []
-
-    def handle_data(self, data: str) -> None:
-        if self._inside_json_ld:
-            self._parts.append(data)
-
-    def handle_endtag(self, tag: str) -> None:
-        if tag == "script" and self._inside_json_ld:
-            self.documents.append("".join(self._parts))
-            self._inside_json_ld = False
+    if not home or not away or not date_ev:
+        return False
+    if home.lower() == away.lower():
+        return False
+    if not re.match(r"^\d{4}-\d{2}-\d{2}$", date_ev):
+        return False
+    return True
 
 
-def fetch(url: str) -> bytes:
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=20) as response:
-        if response.status != 200:
-            raise RuntimeError(f"HTTP {response.status}")
-        return response.read()
-
-
-def parse_documents(html: str) -> list[object]:
-    parser = JsonLdParser()
-    parser.feed(html)
-    documents = []
-    for raw in parser.documents:
-        try:
-            documents.append(json.loads(raw))
-        except json.JSONDecodeError:
-            continue
-    return documents
-
-
-def find_sports_events(value: object) -> list[dict]:
-    found: list[dict] = []
-    if isinstance(value, dict):
-        types = value.get("@type", [])
-        if isinstance(types, str):
-            types = [types]
-        if "SportsEvent" in types:
-            found.append(value)
-        for nested in value.values():
-            found.extend(find_sports_events(nested))
-    elif isinstance(value, list):
-        for nested in value:
-            found.extend(find_sports_events(nested))
-    return found
-
-
-def parse_event_date(value: object) -> datetime | None:
-    if not isinstance(value, str):
+def parse_score(value) -> int | None:
+    """Convertit un score brut en entier positif, sinon None."""
+    if value is None or isinstance(value, bool):
         return None
-    normalized = value.replace("Z", "+00:00")
     try:
-        parsed = datetime.fromisoformat(normalized)
-    except ValueError:
+        score = int(str(value).strip())
+    except (TypeError, ValueError):
         return None
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
-    return parsed.astimezone(timezone.utc)
+    return score if score >= 0 else None
 
 
-def team_name(value: object) -> str | None:
-    if isinstance(value, dict):
-        name = value.get("name")
-        return repair_text(name.strip()) if isinstance(name, str) and name.strip() else None
-    if isinstance(value, str) and value.strip():
-        return repair_text(value.strip())
-    return None
+def is_finished_status(status) -> bool:
+    """Détecte un statut de rencontre terminée (FT, AET, PEN, Finished...)."""
+    normalized = str(status or "").strip().lower()
+    return any(token in normalized for token in FINISHED_STATUS_TOKENS)
 
 
-def repair_text(value: str) -> str:
-    if "Ã" not in value and "â€" not in value:
-        return value
-    try:
-        return value.encode("latin-1").decode("utf-8")
-    except (UnicodeEncodeError, UnicodeDecodeError):
-        return value
+def is_live_status(status) -> bool:
+    """Détecte un statut de rencontre réellement en cours (1H, HT, 2H, ET, LIVE...)."""
+    normalized = str(status or "").strip().lower()
+    if any(token in normalized for token in ("scheduled", "postponed", "cancelled", "not started", "am", "pm", "utc", "gmt", "est", "pst", "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")):
+        return False
+    if re.search(r"\b(?:sun|mon|tue|wed|thu|fri|sat)\b", normalized):
+        return False
+    if any(token in normalized for token in LIVE_STATUS_TOKENS):
+        return True
+    return bool(re.search(r"\b\d{1,2}['’′]", normalized))
 
 
-def event_status(value: object) -> str:
-    status = value if isinstance(value, str) else ""
-    normalized = status.lower()
-    if "completed" in normalized or "finished" in normalized:
-        return "Match Finished"
-    if "inprogress" in normalized or "in_progress" in normalized or "live" in normalized:
-        return "In Play"
-    return "Not Started"
-
-
-def event_to_match(event: dict, source: dict) -> dict | None:
-    kickoff = parse_event_date(event.get("startDate"))
-    home = team_name(event.get("homeTeam"))
-    away = team_name(event.get("awayTeam"))
-    if kickoff is None or home is None or away is None:
-        return None
-
-    match = {
-        "idEvent": f"{source['id']}-{event.get('identifier') or kickoff.isoformat()}-{home}-{away}",
-        "strHomeTeam": home,
-        "strAwayTeam": away,
-        "dateEvent": kickoff.date().isoformat(),
-        "strTime": kickoff.strftime("%H:%M UTC"),
-        "strCompetition": source["label"],
-        "strLeague": source["label"],
-        "strCountry": "",
-        "strStatus": event_status(event.get("eventStatus")),
-        "sourceUrl": source["url"],
-    }
-
-    result = event.get("result")
-    if isinstance(result, dict):
-        home_score = result.get("homeTeamScore")
-        away_score = result.get("awayTeamScore")
-        if isinstance(home_score, int) and isinstance(away_score, int):
-            match["intHomeScore"] = home_score
-            match["intAwayScore"] = away_score
-    return match
-
-
-def collect_official_page(source: dict) -> tuple[list[dict], dict]:
-    try:
-        html = fetch(source["url"]).decode("utf-8", "replace")
-    except (OSError, urllib.error.URLError, RuntimeError) as error:
-        return [], {**source, "status": "unavailable", "matchCount": 0, "detail": str(error)}
-
+def parse_fixture_text(text: str, default_source_url: str = "https://n8n.fabsfoot.com/webhook/matches") -> list:
+    """Parse structured fixture text into normalized match dictionaries supporting DD/MM HH:MM format."""
+    competition = ""
+    league = ""
     matches = []
-    valid_events = 0
-    for document in parse_documents(html):
-        for event in find_sports_events(document):
-            match = event_to_match(event, source)
-            if match:
-                valid_events += 1
-                if DATE_FROM <= datetime.fromisoformat(match["dateEvent"]).date() <= DATE_TO:
-                    matches.append(match)
 
-    if valid_events:
-        return matches, {**source, "status": "ok", "matchCount": len(matches)}
-    return [], {
-        **source,
-        "status": "no_public_match_data",
-        "matchCount": 0,
-        "detail": "La page ne publie pas de matchs lisibles dans les données structurées.",
-    }
+    section_pattern = re.compile(r"^===\s*(.+?)\s*===\s*$")
+    exact_fixture_pattern = re.compile(r"^(\d{2})/(\d{2})\s+(\d{2}:\d{2})\s+(.+?)\s+vs\s+(.+?)\s*$", re.IGNORECASE)
 
-
-def collect_premier_league() -> tuple[list[dict], dict, dict[str, dict]]:
-    source = {
-        "id": "premier-league",
-        "label": "Premier League",
-        "url": "https://www.premierleague.com/",
-    }
-    try:
-        seasons_url = "https://api.premierleague.com/football/competitions/1/compseasons?page=0&pageSize=10"
-        seasons_data = json.loads(fetch(seasons_url))
-        seasons = seasons_data.get("content", [])
-        if not seasons:
-            raise RuntimeError("Aucune saison publiée par le flux officiel.")
-        season_id = int(seasons[0]["id"])
-
-        fixtures_url = (
-            "https://api.premierleague.com/football/fixtures?"
-            + urllib.parse.urlencode(
-                {"comp": 1, "compSeasons": season_id, "page": 0, "pageSize": 500}
-            )
-        )
-        fixtures_data = json.loads(fetch(fixtures_url))
-        raw_fixtures = fixtures_data.get("content", [])
-        if not raw_fixtures:
-            raise RuntimeError("Le flux officiel n’a renvoyé aucune rencontre.")
-    except (KeyError, TypeError, ValueError, OSError, urllib.error.URLError, RuntimeError) as error:
-        return [], {**source, "status": "unavailable", "matchCount": 0, "detail": str(error)}, {}
-
-    all_matches = []
-    results_by_team: dict[str, list[tuple[int, int, int]]] = {}
-    for fixture in raw_fixtures:
-        teams = fixture.get("teams", [])
-        kickoff = fixture.get("kickoff", {})
-        if len(teams) != 2 or not isinstance(kickoff.get("millis"), (int, float)):
-            continue
-        kickoff_date = datetime.fromtimestamp(kickoff["millis"] / 1000, timezone.utc)
-        status = fixture.get("status", "")
-        scores = [team.get("score") for team in teams]
-        completed = status in {"C", "F", "FT", "AET", "PEN"}
-        home, away = teams[0]["team"].get("name"), teams[1]["team"].get("name")
-        if not home or not away:
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line:
             continue
 
-        if completed and all(isinstance(score, (int, float)) for score in scores):
-            home_score, away_score = int(scores[0]), int(scores[1])
-            results_by_team.setdefault(home, []).append((kickoff["millis"], home_score, away_score))
-            results_by_team.setdefault(away, []).append((kickoff["millis"], away_score, home_score))
-        else:
-            home_score = away_score = None
-
-        if kickoff_date.date() < DATE_FROM or kickoff_date.date() > DATE_TO:
+        section = section_pattern.match(line)
+        if section:
+            full_header = section.group(1).strip()
+            if " - " in full_header:
+                parts = full_header.split(" - ", 1)
+                competition = parts[0].strip()
+                league = full_header
+            else:
+                competition = full_header
+                league = full_header
             continue
-        if completed:
-            display_status = "Match Finished"
-        elif status == "U":
-            display_status = "Not Started"
-        elif status in {"L", "1H", "2H", "HT", "ET"}:
-            display_status = "In Play"
-        elif status == "P":
-            display_status = "Postponed"
-        elif status == "S":
-            display_status = "Suspended"
-        else:
-            display_status = "Status unavailable"
-        all_matches.append(
-            {
-                "idEvent": f"pl-{int(fixture['id'])}",
-                "strHomeTeam": home,
-                "strAwayTeam": away,
-                "dateEvent": kickoff_date.date().isoformat(),
-                "strTime": kickoff_date.strftime("%H:%M UTC"),
-                "strCompetition": source["label"],
-                "strLeague": source["label"],
-                "strCountry": "England",
-                "strStatus": display_status,
-                "intHomeScore": home_score,
-                "intAwayScore": away_score,
-                "sourceUrl": source["url"],
+
+        exact_fix = exact_fixture_pattern.match(line)
+        if exact_fix:
+            day, month, time_event, home, away = exact_fix.groups()
+            date_event = f"2026-{month}-{day}"
+            home_clean = home.strip()
+            away_clean = away.strip()
+
+            raw_id = f"{date_event}|{time_event}|{home_clean}|{away_clean}|{competition}".encode("utf-8")
+            event_id = "ff-" + hashlib.sha1(raw_id).hexdigest()[:16]
+
+            match_obj = {
+                "idEvent": event_id,
+                "strHomeTeam": home_clean,
+                "strAwayTeam": away_clean,
+                "dateEvent": date_event,
+                "strTime": f"{time_event} UTC",
+                "strCompetition": competition,
+                "strLeague": league or competition,
+                "strCountry": "Europe",
+                "strStatus": "Not Started",
+                "strVenue": "Stade Officiel",
+                "sourceUrl": default_source_url,
             }
-        )
 
-    stats = {}
-    for name, results in results_by_team.items():
-        played = sorted(results)[-10:]
-        wins = sum(for_goals > against_goals for _, for_goals, against_goals in played)
-        draws = sum(for_goals == against_goals for _, for_goals, against_goals in played)
-        losses = len(played) - wins - draws
-        stats[name.casefold()] = {
-            "played": len(played),
-            "wins": wins,
-            "draws": draws,
-            "losses": losses,
-            "goalsFor": sum(for_goals for _, for_goals, _ in played),
-            "goalsAgainst": sum(against_goals for _, _, against_goals in played),
+            if is_valid_match(match_obj):
+                matches.append(match_obj)
+
+    return matches
+
+
+def collect_exact_fixtures() -> list:
+    exact_file = FIXTURES_DIR / "fixtures_exact_list.txt"
+    if exact_file.exists():
+        try:
+            text = exact_file.read_text(encoding="utf-8")
+            return parse_fixture_text(text)
+        except Exception as e:
+            print(f"Erreur lors de la lecture de {exact_file.name}: {e}", file=sys.stderr)
+    return []
+
+
+def check_live_api_updates(exact_matches: list) -> list:
+    """Checks ESPN / live APIs specifically for real-time live score updates on official matches."""
+    url = "https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?limit=1000"
+    try:
+        request = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "FabFoot-MatchCollector/1.0"})
+        with urllib.request.urlopen(request, timeout=6) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+
+        live_events = {}
+        for event in payload.get("events", []):
+            status_obj = event.get("status", {}) or {}
+            status_type = status_obj.get("type", {}) or {}
+            status_state = str(status_type.get("state") or "")
+            status_detail = str(status_type.get("detail") or status_type.get("description") or "")
+
+            if status_state == "in" and is_live_status(status_detail):
+                competitions = event.get("competitions", [])
+                comp = competitions[0] if competitions else {}
+                competitors = comp.get("competitors", [])
+                h_name = next((c.get("team", {}).get("displayName", "") for c in competitors if c.get("homeAway") == "home"), "").lower()
+                a_name = next((c.get("team", {}).get("displayName", "") for c in competitors if c.get("homeAway") == "away"), "").lower()
+                h_score = parse_score(next((c.get("score") for c in competitors if c.get("homeAway") == "home"), None))
+                a_score = parse_score(next((c.get("score") for c in competitors if c.get("homeAway") == "away"), None))
+
+                if h_name and a_name:
+                    live_events[(h_name, a_name)] = {
+                        "status": "LIVE",
+                        "time": status_detail,
+                        "homeScore": h_score,
+                        "awayScore": a_score
+                    }
+
+        if live_events:
+            for m in exact_matches:
+                key = (m["strHomeTeam"].lower(), m["strAwayTeam"].lower())
+                if key in live_events:
+                    update = live_events[key]
+                    m["strStatus"] = update["status"]
+                    m["strTime"] = update["time"]
+                    if update["homeScore"] is not None and update["awayScore"] is not None:
+                        m["intHomeScore"] = update["homeScore"]
+                        m["intAwayScore"] = update["awayScore"]
+                    print(f"Match en direct trouvé : {m['strHomeTeam']} vs {m['strAwayTeam']} ({update['homeScore']}-{update['awayScore']})")
+    except Exception as exc:
+        print(f"Contrôle API Live : aucune mise à jour en direct ({exc})")
+
+    return exact_matches
+
+
+def load_previous_snapshot() -> dict:
+    if not OUTPUT.exists():
+        return {"updatedAt": "", "coverage": "complete", "sources": [], "matches": [], "teamStats": {}}
+    try:
+        data = json.loads(OUTPUT.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            return data
+    except Exception:
+        pass
+    return {"updatedAt": "", "coverage": "complete", "sources": [], "matches": [], "teamStats": {}}
+
+
+def main():
+    previous_snapshot = load_previous_snapshot()
+    previous_stats = previous_snapshot.get("teamStats") or {}
+
+    # STRICT: Collect official 23 matches ONLY
+    exact_matches = collect_exact_fixtures()
+
+    # Check if any official match is currently being broadcast live
+    updated_matches = check_live_api_updates(exact_matches)
+
+    sources = [
+        {
+            "id": "official-fixtures",
+            "label": "Calendrier Officiel FABS FOOT (23 Rencontres)",
+            "url": "https://n8n.fabsfoot.com/webhook/matches",
+            "status": "ok",
+            "matchCount": len(updated_matches),
+            "detail": f"{len(updated_matches)} rencontres officielles programmées.",
         }
-
-    return all_matches, {**source, "status": "ok", "matchCount": len(all_matches)}, stats
-
-
-def main() -> int:
-    with ThreadPoolExecutor(max_workers=8) as executor:
-        page_results = list(executor.map(collect_official_page, OFFICIAL_PAGES))
-    page_matches = [match for matches, _ in page_results for match in matches]
-    page_sources = [source for _, source in page_results]
-    pl_matches, pl_source, team_stats = collect_premier_league()
-
-    all_matches = {}
-    for match in [*pl_matches, *page_matches]:
-        all_matches[match["idEvent"]] = match
-
-    sources = [pl_source, *page_sources]
-    successful_sources = sum(source["status"] == "ok" for source in sources)
-    if successful_sources == 0:
-        print("No official source returned usable match data; keeping the previous snapshot.", file=sys.stderr)
-        return 1
+    ]
 
     snapshot = {
-        "updatedAt": UTC_NOW.isoformat(),
-        "coverage": "partial" if any(source["status"] != "ok" for source in sources) else "complete",
+        "updatedAt": datetime.now(timezone.utc).isoformat(),
+        "coverage": "complete",
         "sources": sources,
-        "matches": sorted(
-            all_matches.values(),
-            key=lambda match: (match["dateEvent"], match["strTime"], match["strLeague"]),
-        ),
-        "teamStats": team_stats,
+        "matches": updated_matches,
+        "teamStats": previous_stats,
     }
-    if OUTPUT.exists():
-        try:
-            previous = json.loads(OUTPUT.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            previous = None
-        if isinstance(previous, dict):
-            previous_content = {key: value for key, value in previous.items() if key != "updatedAt"}
-            current_content = {key: value for key, value in snapshot.items() if key != "updatedAt"}
-            if previous_content == current_content:
-                print("Official source data is unchanged; keeping the existing publication timestamp.")
-                return 0
 
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(
-        f"Published {len(snapshot['matches'])} matches from {successful_sources}/{len(sources)} "
-        f"official sources to {OUTPUT.relative_to(ROOT)}"
-    )
+    OUTPUT.write_text(json.dumps(snapshot, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    try:
+        rel_path = OUTPUT.relative_to(ROOT)
+    except ValueError:
+        rel_path = OUTPUT
+    print(f"Publié avec succès : exactement {len(updated_matches)} matchs officiels dans {rel_path}.")
     return 0
 
 

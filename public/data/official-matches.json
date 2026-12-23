@@ -1,601 +1,621 @@
 {
-  "updatedAt": "2026-11-07T00:12:42.270967+00:00",
-  "coverage": "partial",
+  "updatedAt": "2026-12-22T15:15:25.085290+00:00",
+  "coverage": "complete",
   "sources": [
     {
-      "id": "premier-league",
-      "label": "Premier League",
-      "url": "https://www.premierleague.com/",
+      "id": "official-fixtures",
+      "label": "Calendrier Officiel FABS FOOT (23 Rencontres)",
+      "url": "https://n8n.fabsfoot.com/webhook/matches",
       "status": "ok",
-      "matchCount": 9
-    },
-    {
-      "id": "laliga",
-      "label": "LaLiga",
-      "url": "https://www.laliga.com/en-GB/laliga-easports/results",
-      "status": "ok",
-      "matchCount": 9
-    },
-    {
-      "id": "bundesliga",
-      "label": "Bundesliga",
-      "url": "https://www.bundesliga.com/en/bundesliga/matchday",
-      "status": "ok",
-      "matchCount": 8
-    },
-    {
-      "id": "ligue-1",
-      "label": "Ligue 1",
-      "url": "https://ligue1.com/en/competitions/ligue1-mcdonalds/fixtures-results",
-      "status": "no_public_match_data",
-      "matchCount": 0,
-      "detail": "La page ne publie pas de matchs lisibles dans les données structurées."
-    },
-    {
-      "id": "serie-a",
-      "label": "Serie A",
-      "url": "https://en.legaseriea.it/serie-a",
-      "status": "no_public_match_data",
-      "matchCount": 0,
-      "detail": "La page ne publie pas de matchs lisibles dans les données structurées."
-    },
-    {
-      "id": "fifa-world-cup",
-      "label": "Coupe du monde FIFA",
-      "url": "https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/match-center",
-      "status": "no_public_match_data",
-      "matchCount": 0,
-      "detail": "La page ne publie pas de matchs lisibles dans les données structurées."
-    },
-    {
-      "id": "fifa-world-cup-qualifiers",
-      "label": "Qualifications Coupe du monde FIFA",
-      "url": "https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/qualifiers",
-      "status": "no_public_match_data",
-      "matchCount": 0,
-      "detail": "La page ne publie pas de matchs lisibles dans les données structurées."
-    },
-    {
-      "id": "euro-qualifiers",
-      "label": "Qualifications Euro",
-      "url": "https://www.uefa.com/european-qualifiers/fixtures-results/",
-      "status": "no_public_match_data",
-      "matchCount": 0,
-      "detail": "La page ne publie pas de matchs lisibles dans les données structurées."
-    },
-    {
-      "id": "uefa-nations-league",
-      "label": "UEFA Nations League",
-      "url": "https://www.uefa.com/uefanationsleague/fixtures-results/",
-      "status": "no_public_match_data",
-      "matchCount": 0,
-      "detail": "La page ne publie pas de matchs lisibles dans les données structurées."
-    },
-    {
-      "id": "afcon",
-      "label": "Coupe d’Afrique des Nations",
-      "url": "https://www.cafonline.com/afcon2025/",
-      "status": "no_public_match_data",
-      "matchCount": 0,
-      "detail": "La page ne publie pas de matchs lisibles dans les données structurées."
-    },
-    {
-      "id": "copa-america",
-      "label": "Copa América",
-      "url": "https://copaamerica.com/en/",
-      "status": "no_public_match_data",
-      "matchCount": 0,
-      "detail": "La page ne publie pas de matchs lisibles dans les données structurées."
-    },
-    {
-      "id": "gold-cup",
-      "label": "Gold Cup",
-      "url": "https://www.concacaf.com/",
-      "status": "no_public_match_data",
-      "matchCount": 0,
-      "detail": "La page ne publie pas de matchs lisibles dans les données structurées."
-    },
-    {
-      "id": "asian-cup",
-      "label": "Coupe d’Asie AFC",
-      "url": "https://www.the-afc.com/en/",
-      "status": "unavailable",
-      "matchCount": 0,
-      "detail": "HTTP Error 404: Not Found"
+      "matchCount": 23,
+      "detail": "23 rencontres officielles programmées."
     }
   ],
   "matches": [
     {
-      "idEvent": "pl-129019",
-      "strHomeTeam": "Leeds United",
-      "strAwayTeam": "Tottenham Hotspur",
-      "dateEvent": "2026-11-07",
-      "strTime": "12:30 UTC",
-      "strCompetition": "Premier League",
-      "strLeague": "Premier League",
-      "strCountry": "England",
-      "strStatus": "Not Started",
-      "intHomeScore": null,
-      "intAwayScore": null,
-      "sourceUrl": "https://www.premierleague.com/"
-    },
-    {
-      "idEvent": "laliga-2026-11-07T13:00:00+00:00-Málaga CF-R. Racing Club",
-      "strHomeTeam": "Málaga CF",
-      "strAwayTeam": "R. Racing Club",
-      "dateEvent": "2026-11-07",
-      "strTime": "13:00 UTC",
-      "strCompetition": "LaLiga",
-      "strLeague": "LaLiga",
-      "strCountry": "",
-      "strStatus": "Not Started",
-      "sourceUrl": "https://www.laliga.com/en-GB/laliga-easports/results"
-    },
-    {
-      "idEvent": "bundesliga-2026-11-07T14:30:00+00:00-SC Paderborn 07-Eintracht Frankfurt",
-      "strHomeTeam": "SC Paderborn 07",
-      "strAwayTeam": "Eintracht Frankfurt",
-      "dateEvent": "2026-11-07",
-      "strTime": "14:30 UTC",
-      "strCompetition": "Bundesliga",
-      "strLeague": "Bundesliga",
-      "strCountry": "",
-      "strStatus": "Not Started",
-      "sourceUrl": "https://www.bundesliga.com/en/bundesliga/matchday"
-    },
-    {
-      "idEvent": "bundesliga-2026-11-07T14:30:00+00:00-1. FSV Mainz 05-FC Bayern München",
-      "strHomeTeam": "1. FSV Mainz 05",
-      "strAwayTeam": "FC Bayern München",
-      "dateEvent": "2026-11-07",
-      "strTime": "14:30 UTC",
-      "strCompetition": "Bundesliga",
-      "strLeague": "Bundesliga",
-      "strCountry": "",
-      "strStatus": "Not Started",
-      "sourceUrl": "https://www.bundesliga.com/en/bundesliga/matchday"
-    },
-    {
-      "idEvent": "bundesliga-2026-11-07T14:30:00+00:00-RB Leipzig-FC Augsburg",
-      "strHomeTeam": "RB Leipzig",
-      "strAwayTeam": "FC Augsburg",
-      "dateEvent": "2026-11-07",
-      "strTime": "14:30 UTC",
-      "strCompetition": "Bundesliga",
-      "strLeague": "Bundesliga",
-      "strCountry": "",
-      "strStatus": "Not Started",
-      "sourceUrl": "https://www.bundesliga.com/en/bundesliga/matchday"
-    },
-    {
-      "idEvent": "bundesliga-2026-11-07T14:30:00+00:00-Borussia Dortmund-SV Elversberg",
-      "strHomeTeam": "Borussia Dortmund",
-      "strAwayTeam": "SV Elversberg",
-      "dateEvent": "2026-11-07",
-      "strTime": "14:30 UTC",
-      "strCompetition": "Bundesliga",
-      "strLeague": "Bundesliga",
-      "strCountry": "",
-      "strStatus": "Not Started",
-      "sourceUrl": "https://www.bundesliga.com/en/bundesliga/matchday"
-    },
-    {
-      "idEvent": "pl-129013",
-      "strHomeTeam": "Arsenal",
-      "strAwayTeam": "Hull City",
-      "dateEvent": "2026-11-07",
+      "idEvent": "ff-677d9b308902c369",
+      "strHomeTeam": "Auxerre",
+      "strAwayTeam": "Marseille",
+      "dateEvent": "2026-12-20",
       "strTime": "15:00 UTC",
-      "strCompetition": "Premier League",
-      "strLeague": "Premier League",
-      "strCountry": "England",
+      "strCompetition": "LIGUE 1",
+      "strLeague": "LIGUE 1 - JOURNÉE 12",
+      "strCountry": "Europe",
       "strStatus": "Not Started",
-      "intHomeScore": null,
-      "intAwayScore": null,
-      "sourceUrl": "https://www.premierleague.com/"
+      "strVenue": "Stade Officiel",
+      "sourceUrl": "https://n8n.fabsfoot.com/webhook/matches"
     },
     {
-      "idEvent": "pl-129017",
-      "strHomeTeam": "Fulham",
-      "strAwayTeam": "Newcastle United",
-      "dateEvent": "2026-11-07",
-      "strTime": "15:00 UTC",
-      "strCompetition": "Premier League",
-      "strLeague": "Premier League",
-      "strCountry": "England",
+      "idEvent": "ff-a407b729be57de6b",
+      "strHomeTeam": "Toulouse",
+      "strAwayTeam": "Rennes",
+      "dateEvent": "2026-12-20",
+      "strTime": "17:15 UTC",
+      "strCompetition": "LIGUE 1",
+      "strLeague": "LIGUE 1 - JOURNÉE 12",
+      "strCountry": "Europe",
       "strStatus": "Not Started",
-      "intHomeScore": null,
-      "intAwayScore": null,
-      "sourceUrl": "https://www.premierleague.com/"
+      "strVenue": "Stade Officiel",
+      "sourceUrl": "https://n8n.fabsfoot.com/webhook/matches"
     },
     {
-      "idEvent": "laliga-2026-11-07T15:15:00+00:00-RCD Espanyol de Barcelona-RC Deportivo",
-      "strHomeTeam": "RCD Espanyol de Barcelona",
-      "strAwayTeam": "RC Deportivo",
-      "dateEvent": "2026-11-07",
-      "strTime": "15:15 UTC",
-      "strCompetition": "LaLiga",
-      "strLeague": "LaLiga",
-      "strCountry": "",
+      "idEvent": "ff-6282a49b1dccc7c4",
+      "strHomeTeam": "Lyon",
+      "strAwayTeam": "Monaco",
+      "dateEvent": "2026-12-20",
+      "strTime": "20:45 UTC",
+      "strCompetition": "LIGUE 1",
+      "strLeague": "LIGUE 1 - JOURNÉE 12",
+      "strCountry": "Europe",
       "strStatus": "Not Started",
-      "sourceUrl": "https://www.laliga.com/en-GB/laliga-easports/results"
+      "strVenue": "Stade Officiel",
+      "sourceUrl": "https://n8n.fabsfoot.com/webhook/matches"
     },
     {
-      "idEvent": "bundesliga-2026-11-07T17:30:00+00:00-VfB Stuttgart-SV Werder Bremen",
-      "strHomeTeam": "VfB Stuttgart",
-      "strAwayTeam": "SV Werder Bremen",
-      "dateEvent": "2026-11-07",
-      "strTime": "17:30 UTC",
-      "strCompetition": "Bundesliga",
-      "strLeague": "Bundesliga",
-      "strCountry": "",
-      "strStatus": "Not Started",
-      "sourceUrl": "https://www.bundesliga.com/en/bundesliga/matchday"
-    },
-    {
-      "idEvent": "laliga-2026-11-07T17:30:00+00:00-CA Osasuna-Athletic Club",
-      "strHomeTeam": "CA Osasuna",
-      "strAwayTeam": "Athletic Club",
-      "dateEvent": "2026-11-07",
-      "strTime": "17:30 UTC",
-      "strCompetition": "LaLiga",
-      "strLeague": "LaLiga",
-      "strCountry": "",
-      "strStatus": "Not Started",
-      "sourceUrl": "https://www.laliga.com/en-GB/laliga-easports/results"
-    },
-    {
-      "idEvent": "pl-129021",
-      "strHomeTeam": "Nottingham Forest",
-      "strAwayTeam": "Manchester City",
-      "dateEvent": "2026-11-07",
-      "strTime": "17:30 UTC",
-      "strCompetition": "Premier League",
-      "strLeague": "Premier League",
-      "strCountry": "England",
-      "strStatus": "Not Started",
-      "intHomeScore": null,
-      "intAwayScore": null,
-      "sourceUrl": "https://www.premierleague.com/"
-    },
-    {
-      "idEvent": "laliga-2026-11-07T20:00:00+00:00-Valencia CF-Real Madrid",
-      "strHomeTeam": "Valencia CF",
-      "strAwayTeam": "Real Madrid",
-      "dateEvent": "2026-11-07",
-      "strTime": "20:00 UTC",
-      "strCompetition": "LaLiga",
-      "strLeague": "LaLiga",
-      "strCountry": "",
-      "strStatus": "Not Started",
-      "sourceUrl": "https://www.laliga.com/en-GB/laliga-easports/results"
-    },
-    {
-      "idEvent": "laliga-2026-11-08T13:00:00+00:00-Elche CF-Real Betis",
-      "strHomeTeam": "Elche CF",
-      "strAwayTeam": "Real Betis",
-      "dateEvent": "2026-11-08",
-      "strTime": "13:00 UTC",
-      "strCompetition": "LaLiga",
-      "strLeague": "LaLiga",
-      "strCountry": "",
-      "strStatus": "Not Started",
-      "sourceUrl": "https://www.laliga.com/en-GB/laliga-easports/results"
-    },
-    {
-      "idEvent": "pl-129014",
-      "strHomeTeam": "Brighton & Hove Albion",
-      "strAwayTeam": "Brentford",
-      "dateEvent": "2026-11-08",
-      "strTime": "14:00 UTC",
-      "strCompetition": "Premier League",
-      "strLeague": "Premier League",
-      "strCountry": "England",
-      "strStatus": "Not Started",
-      "intHomeScore": null,
-      "intAwayScore": null,
-      "sourceUrl": "https://www.premierleague.com/"
-    },
-    {
-      "idEvent": "pl-129015",
-      "strHomeTeam": "Crystal Palace",
+      "idEvent": "ff-beb761c109ee4af3",
+      "strHomeTeam": "Everton",
       "strAwayTeam": "Liverpool",
-      "dateEvent": "2026-11-08",
-      "strTime": "14:00 UTC",
-      "strCompetition": "Premier League",
-      "strLeague": "Premier League",
-      "strCountry": "England",
+      "dateEvent": "2026-12-20",
+      "strTime": "13:00 UTC",
+      "strCompetition": "PREMIER LEAGUE",
+      "strLeague": "PREMIER LEAGUE - JOURNÉE 12",
+      "strCountry": "Europe",
       "strStatus": "Not Started",
-      "intHomeScore": null,
-      "intAwayScore": null,
-      "sourceUrl": "https://www.premierleague.com/"
+      "strVenue": "Stade Officiel",
+      "sourceUrl": "https://n8n.fabsfoot.com/webhook/matches"
     },
     {
-      "idEvent": "pl-129018",
-      "strHomeTeam": "Ipswich Town",
+      "idEvent": "ff-1bda3751514c5553",
+      "strHomeTeam": "Brighton",
+      "strAwayTeam": "Newcastle",
+      "dateEvent": "2026-12-20",
+      "strTime": "15:05 UTC",
+      "strCompetition": "PREMIER LEAGUE",
+      "strLeague": "PREMIER LEAGUE - JOURNÉE 12",
+      "strCountry": "Europe",
+      "strStatus": "Not Started",
+      "strVenue": "Stade Officiel",
+      "sourceUrl": "https://n8n.fabsfoot.com/webhook/matches"
+    },
+    {
+      "idEvent": "ff-f83684662cc76a8a",
+      "strHomeTeam": "Crystal Palace",
+      "strAwayTeam": "Hull City",
+      "dateEvent": "2026-12-20",
+      "strTime": "15:05 UTC",
+      "strCompetition": "PREMIER LEAGUE",
+      "strLeague": "PREMIER LEAGUE - JOURNÉE 12",
+      "strCountry": "Europe",
+      "strStatus": "Not Started",
+      "strVenue": "Stade Officiel",
+      "sourceUrl": "https://n8n.fabsfoot.com/webhook/matches"
+    },
+    {
+      "idEvent": "ff-67fb685d9b9cc0cb",
+      "strHomeTeam": "Fulham",
       "strAwayTeam": "Bournemouth",
-      "dateEvent": "2026-11-08",
-      "strTime": "14:00 UTC",
-      "strCompetition": "Premier League",
-      "strLeague": "Premier League",
-      "strCountry": "England",
+      "dateEvent": "2026-12-20",
+      "strTime": "15:05 UTC",
+      "strCompetition": "PREMIER LEAGUE",
+      "strLeague": "PREMIER LEAGUE - JOURNÉE 12",
+      "strCountry": "Europe",
       "strStatus": "Not Started",
-      "intHomeScore": null,
-      "intAwayScore": null,
-      "sourceUrl": "https://www.premierleague.com/"
+      "strVenue": "Stade Officiel",
+      "sourceUrl": "https://n8n.fabsfoot.com/webhook/matches"
     },
     {
-      "idEvent": "pl-129022",
+      "idEvent": "ff-9e68e1958c6b92ab",
       "strHomeTeam": "Sunderland",
-      "strAwayTeam": "Chelsea",
-      "dateEvent": "2026-11-08",
+      "strAwayTeam": "Tottenham",
+      "dateEvent": "2026-12-20",
+      "strTime": "15:05 UTC",
+      "strCompetition": "PREMIER LEAGUE",
+      "strLeague": "PREMIER LEAGUE - JOURNÉE 12",
+      "strCountry": "Europe",
+      "strStatus": "Not Started",
+      "strVenue": "Stade Officiel",
+      "sourceUrl": "https://n8n.fabsfoot.com/webhook/matches"
+    },
+    {
+      "idEvent": "ff-837382ef24a8355c",
+      "strHomeTeam": "Arsenal",
+      "strAwayTeam": "Man City",
+      "dateEvent": "2026-12-20",
+      "strTime": "17:30 UTC",
+      "strCompetition": "PREMIER LEAGUE",
+      "strLeague": "PREMIER LEAGUE - JOURNÉE 12",
+      "strCountry": "Europe",
+      "strStatus": "Not Started",
+      "strVenue": "Stade Officiel",
+      "sourceUrl": "https://n8n.fabsfoot.com/webhook/matches"
+    },
+    {
+      "idEvent": "ff-064cee9641118263",
+      "strHomeTeam": "Valence",
+      "strAwayTeam": "Osasuna",
+      "dateEvent": "2026-12-20",
       "strTime": "14:00 UTC",
-      "strCompetition": "Premier League",
-      "strLeague": "Premier League",
-      "strCountry": "England",
+      "strCompetition": "LALIGA",
+      "strLeague": "LALIGA - JOURNÉE 14",
+      "strCountry": "Europe",
       "strStatus": "Not Started",
-      "intHomeScore": null,
-      "intAwayScore": null,
-      "sourceUrl": "https://www.premierleague.com/"
+      "strVenue": "Stade Officiel",
+      "sourceUrl": "https://n8n.fabsfoot.com/webhook/matches"
     },
     {
-      "idEvent": "bundesliga-2026-11-08T14:30:00+00:00-1. FC Köln-Bayer 04 Leverkusen",
-      "strHomeTeam": "1. FC Köln",
-      "strAwayTeam": "Bayer 04 Leverkusen",
-      "dateEvent": "2026-11-08",
-      "strTime": "14:30 UTC",
-      "strCompetition": "Bundesliga",
-      "strLeague": "Bundesliga",
-      "strCountry": "",
+      "idEvent": "ff-638b17531b84e23b",
+      "strHomeTeam": "Deportivo La Corogne",
+      "strAwayTeam": "Barcelone",
+      "dateEvent": "2026-12-20",
+      "strTime": "16:15 UTC",
+      "strCompetition": "LALIGA",
+      "strLeague": "LALIGA - JOURNÉE 14",
+      "strCountry": "Europe",
       "strStatus": "Not Started",
-      "sourceUrl": "https://www.bundesliga.com/en/bundesliga/matchday"
+      "strVenue": "Stade Officiel",
+      "sourceUrl": "https://n8n.fabsfoot.com/webhook/matches"
     },
     {
-      "idEvent": "laliga-2026-11-08T15:15:00+00:00-Real Sociedad-Rayo Vallecano",
-      "strHomeTeam": "Real Sociedad",
-      "strAwayTeam": "Rayo Vallecano",
-      "dateEvent": "2026-11-08",
-      "strTime": "15:15 UTC",
-      "strCompetition": "LaLiga",
-      "strLeague": "LaLiga",
-      "strCountry": "",
-      "strStatus": "Not Started",
-      "sourceUrl": "https://www.laliga.com/en-GB/laliga-easports/results"
-    },
-    {
-      "idEvent": "bundesliga-2026-11-08T16:30:00+00:00-Sport-Club Freiburg-1. FC Union Berlin",
-      "strHomeTeam": "Sport-Club Freiburg",
-      "strAwayTeam": "1. FC Union Berlin",
-      "dateEvent": "2026-11-08",
-      "strTime": "16:30 UTC",
-      "strCompetition": "Bundesliga",
-      "strLeague": "Bundesliga",
-      "strCountry": "",
-      "strStatus": "Not Started",
-      "sourceUrl": "https://www.bundesliga.com/en/bundesliga/matchday"
-    },
-    {
-      "idEvent": "pl-129020",
-      "strHomeTeam": "Manchester United",
-      "strAwayTeam": "Aston Villa",
-      "dateEvent": "2026-11-08",
-      "strTime": "16:30 UTC",
-      "strCompetition": "Premier League",
-      "strLeague": "Premier League",
-      "strCountry": "England",
-      "strStatus": "Not Started",
-      "intHomeScore": null,
-      "intAwayScore": null,
-      "sourceUrl": "https://www.premierleague.com/"
-    },
-    {
-      "idEvent": "laliga-2026-11-08T17:30:00+00:00-Celta-Levante UD",
-      "strHomeTeam": "Celta",
-      "strAwayTeam": "Levante UD",
-      "dateEvent": "2026-11-08",
-      "strTime": "17:30 UTC",
-      "strCompetition": "LaLiga",
-      "strLeague": "LaLiga",
-      "strCountry": "",
-      "strStatus": "Not Started",
-      "sourceUrl": "https://www.laliga.com/en-GB/laliga-easports/results"
-    },
-    {
-      "idEvent": "laliga-2026-11-08T17:30:00+00:00-Villarreal CF-Getafe CF",
-      "strHomeTeam": "Villarreal CF",
-      "strAwayTeam": "Getafe CF",
-      "dateEvent": "2026-11-08",
-      "strTime": "17:30 UTC",
-      "strCompetition": "LaLiga",
-      "strLeague": "LaLiga",
-      "strCountry": "",
-      "strStatus": "Not Started",
-      "sourceUrl": "https://www.laliga.com/en-GB/laliga-easports/results"
-    },
-    {
-      "idEvent": "bundesliga-2026-11-08T18:30:00+00:00-TSG Hoffenheim-FC Schalke 04",
-      "strHomeTeam": "TSG Hoffenheim",
-      "strAwayTeam": "FC Schalke 04",
-      "dateEvent": "2026-11-08",
+      "idEvent": "ff-d8f6dda887e4b88a",
+      "strHomeTeam": "Celta Vigo",
+      "strAwayTeam": "Villarreal",
+      "dateEvent": "2026-12-20",
       "strTime": "18:30 UTC",
-      "strCompetition": "Bundesliga",
-      "strLeague": "Bundesliga",
-      "strCountry": "",
+      "strCompetition": "LALIGA",
+      "strLeague": "LALIGA - JOURNÉE 14",
+      "strCountry": "Europe",
       "strStatus": "Not Started",
-      "sourceUrl": "https://www.bundesliga.com/en/bundesliga/matchday"
+      "strVenue": "Stade Officiel",
+      "sourceUrl": "https://n8n.fabsfoot.com/webhook/matches"
     },
     {
-      "idEvent": "laliga-2026-11-08T20:00:00+00:00-Atlético de Madrid-FC Barcelona",
-      "strHomeTeam": "Atlético de Madrid",
-      "strAwayTeam": "FC Barcelona",
-      "dateEvent": "2026-11-08",
-      "strTime": "20:00 UTC",
-      "strCompetition": "LaLiga",
-      "strLeague": "LaLiga",
-      "strCountry": "",
+      "idEvent": "ff-678b9fedacd28cf8",
+      "strHomeTeam": "Real Sociedad",
+      "strAwayTeam": "Seville",
+      "dateEvent": "2026-12-20",
+      "strTime": "21:00 UTC",
+      "strCompetition": "LALIGA",
+      "strLeague": "LALIGA - JOURNÉE 14",
+      "strCountry": "Europe",
       "strStatus": "Not Started",
-      "sourceUrl": "https://www.laliga.com/en-GB/laliga-easports/results"
+      "strVenue": "Stade Officiel",
+      "sourceUrl": "https://n8n.fabsfoot.com/webhook/matches"
+    },
+    {
+      "idEvent": "ff-a659befa89004e63",
+      "strHomeTeam": "Espanyol",
+      "strAwayTeam": "Getafe",
+      "dateEvent": "2026-12-21",
+      "strTime": "21:00 UTC",
+      "strCompetition": "LALIGA",
+      "strLeague": "LALIGA - JOURNÉE 14",
+      "strCountry": "Europe",
+      "strStatus": "Not Started",
+      "strVenue": "Stade Officiel",
+      "sourceUrl": "https://n8n.fabsfoot.com/webhook/matches"
+    },
+    {
+      "idEvent": "ff-536b439ebf34d7b7",
+      "strHomeTeam": "Udinese",
+      "strAwayTeam": "Fiorentina",
+      "dateEvent": "2026-12-20",
+      "strTime": "12:30 UTC",
+      "strCompetition": "SERIE A",
+      "strLeague": "SERIE A - JOURNÉE 13",
+      "strCountry": "Europe",
+      "strStatus": "Not Started",
+      "strVenue": "Stade Officiel",
+      "sourceUrl": "https://n8n.fabsfoot.com/webhook/matches"
+    },
+    {
+      "idEvent": "ff-d71b59321f54c7cf",
+      "strHomeTeam": "Sassuolo",
+      "strAwayTeam": "Naples",
+      "dateEvent": "2026-12-20",
+      "strTime": "15:00 UTC",
+      "strCompetition": "SERIE A",
+      "strLeague": "SERIE A - JOURNÉE 13",
+      "strCountry": "Europe",
+      "strStatus": "Not Started",
+      "strVenue": "Stade Officiel",
+      "sourceUrl": "https://n8n.fabsfoot.com/webhook/matches"
+    },
+    {
+      "idEvent": "ff-7507202194894eee",
+      "strHomeTeam": "AS Roma",
+      "strAwayTeam": "Monza",
+      "dateEvent": "2026-12-20",
+      "strTime": "18:00 UTC",
+      "strCompetition": "SERIE A",
+      "strLeague": "SERIE A - JOURNÉE 13",
+      "strCountry": "Europe",
+      "strStatus": "Not Started",
+      "strVenue": "Stade Officiel",
+      "sourceUrl": "https://n8n.fabsfoot.com/webhook/matches"
+    },
+    {
+      "idEvent": "ff-94b6e9a379d18ee1",
+      "strHomeTeam": "Como",
+      "strAwayTeam": "Juventus",
+      "dateEvent": "2026-12-20",
+      "strTime": "20:45 UTC",
+      "strCompetition": "SERIE A",
+      "strLeague": "SERIE A - JOURNÉE 13",
+      "strCountry": "Europe",
+      "strStatus": "Not Started",
+      "strVenue": "Stade Officiel",
+      "sourceUrl": "https://n8n.fabsfoot.com/webhook/matches"
+    },
+    {
+      "idEvent": "ff-39683953c4ce56ab",
+      "strHomeTeam": "Lecce",
+      "strAwayTeam": "Atalanta",
+      "dateEvent": "2026-12-21",
+      "strTime": "18:30 UTC",
+      "strCompetition": "SERIE A",
+      "strLeague": "SERIE A - JOURNÉE 13",
+      "strCountry": "Europe",
+      "strStatus": "Not Started",
+      "strVenue": "Stade Officiel",
+      "sourceUrl": "https://n8n.fabsfoot.com/webhook/matches"
+    },
+    {
+      "idEvent": "ff-4344eb2132d18176",
+      "strHomeTeam": "Cagliari",
+      "strAwayTeam": "AC Milan",
+      "dateEvent": "2026-12-21",
+      "strTime": "20:45 UTC",
+      "strCompetition": "SERIE A",
+      "strLeague": "SERIE A - JOURNÉE 13",
+      "strCountry": "Europe",
+      "strStatus": "Not Started",
+      "strVenue": "Stade Officiel",
+      "sourceUrl": "https://n8n.fabsfoot.com/webhook/matches"
+    },
+    {
+      "idEvent": "ff-689e3c46e8cc362a",
+      "strHomeTeam": "Fribourg",
+      "strAwayTeam": "RB Leipzig",
+      "dateEvent": "2026-12-20",
+      "strTime": "15:30 UTC",
+      "strCompetition": "BUNDESLIGA",
+      "strLeague": "BUNDESLIGA - JOURNÉE 11",
+      "strCountry": "Europe",
+      "strStatus": "Not Started",
+      "strVenue": "Stade Officiel",
+      "sourceUrl": "https://n8n.fabsfoot.com/webhook/matches"
+    },
+    {
+      "idEvent": "ff-0ee89881d8e6e5d6",
+      "strHomeTeam": "Hoffenheim",
+      "strAwayTeam": "Augsbourg",
+      "dateEvent": "2026-12-20",
+      "strTime": "17:30 UTC",
+      "strCompetition": "BUNDESLIGA",
+      "strLeague": "BUNDESLIGA - JOURNÉE 11",
+      "strCountry": "Europe",
+      "strStatus": "Not Started",
+      "strVenue": "Stade Officiel",
+      "sourceUrl": "https://n8n.fabsfoot.com/webhook/matches"
+    },
+    {
+      "idEvent": "ff-2a3d800d3eb95608",
+      "strHomeTeam": "Dortmund",
+      "strAwayTeam": "Leverkusen",
+      "dateEvent": "2026-12-20",
+      "strTime": "19:30 UTC",
+      "strCompetition": "BUNDESLIGA",
+      "strLeague": "BUNDESLIGA - JOURNÉE 11",
+      "strCountry": "Europe",
+      "strStatus": "Not Started",
+      "strVenue": "Stade Officiel",
+      "sourceUrl": "https://n8n.fabsfoot.com/webhook/matches"
     }
   ],
   "teamStats": {
+    "fiorentina": {
+      "played": 1,
+      "wins": 0,
+      "draws": 0,
+      "losses": 1,
+      "goalsFor": 1,
+      "goalsAgainst": 3
+    },
+    "bologna": {
+      "played": 1,
+      "wins": 1,
+      "draws": 0,
+      "losses": 0,
+      "goalsFor": 3,
+      "goalsAgainst": 1
+    },
+    "charlton athletic": {
+      "played": 1,
+      "wins": 0,
+      "draws": 0,
+      "losses": 1,
+      "goalsFor": 0,
+      "goalsAgainst": 3
+    },
     "arsenal": {
-      "played": 9,
-      "wins": 8,
+      "played": 1,
+      "wins": 1,
       "draws": 0,
-      "losses": 1,
-      "goalsFor": 14,
-      "goalsAgainst": 5
-    },
-    "coventry city": {
-      "played": 10,
-      "wins": 3,
-      "draws": 0,
-      "losses": 7,
-      "goalsFor": 10,
-      "goalsAgainst": 19
-    },
-    "hull city": {
-      "played": 9,
-      "wins": 2,
-      "draws": 5,
-      "losses": 2,
-      "goalsFor": 11,
-      "goalsAgainst": 10
-    },
-    "manchester united": {
-      "played": 9,
-      "wins": 1,
-      "draws": 4,
-      "losses": 4,
-      "goalsFor": 10,
-      "goalsAgainst": 15
-    },
-    "everton": {
-      "played": 10,
-      "wins": 4,
-      "draws": 4,
-      "losses": 2,
-      "goalsFor": 12,
-      "goalsAgainst": 10
-    },
-    "crystal palace": {
-      "played": 9,
-      "wins": 2,
-      "draws": 1,
-      "losses": 6,
-      "goalsFor": 9,
-      "goalsAgainst": 21
-    },
-    "ipswich town": {
-      "played": 9,
-      "wins": 3,
-      "draws": 2,
-      "losses": 4,
-      "goalsFor": 14,
-      "goalsAgainst": 18
-    },
-    "sunderland": {
-      "played": 9,
-      "wins": 1,
-      "draws": 2,
-      "losses": 6,
-      "goalsFor": 7,
-      "goalsAgainst": 17
-    },
-    "nottingham forest": {
-      "played": 9,
-      "wins": 1,
-      "draws": 3,
-      "losses": 5,
-      "goalsFor": 6,
-      "goalsAgainst": 12
-    },
-    "leeds united": {
-      "played": 9,
-      "wins": 2,
-      "draws": 5,
-      "losses": 2,
-      "goalsFor": 9,
-      "goalsAgainst": 8
-    },
-    "brentford": {
-      "played": 9,
-      "wins": 3,
-      "draws": 5,
-      "losses": 1,
-      "goalsFor": 16,
-      "goalsAgainst": 9
-    },
-    "tottenham hotspur": {
-      "played": 9,
-      "wins": 3,
-      "draws": 3,
-      "losses": 3,
-      "goalsFor": 10,
-      "goalsAgainst": 10
-    },
-    "brighton & hove albion": {
-      "played": 9,
-      "wins": 6,
-      "draws": 1,
-      "losses": 2,
-      "goalsFor": 24,
-      "goalsAgainst": 7
-    },
-    "aston villa": {
-      "played": 9,
-      "wins": 3,
-      "draws": 3,
-      "losses": 3,
-      "goalsFor": 10,
-      "goalsAgainst": 13
+      "losses": 0,
+      "goalsFor": 3,
+      "goalsAgainst": 0
     },
     "manchester city": {
-      "played": 9,
-      "wins": 7,
+      "played": 1,
+      "wins": 1,
       "draws": 0,
-      "losses": 2,
-      "goalsFor": 20,
-      "goalsAgainst": 10
+      "losses": 0,
+      "goalsFor": 5,
+      "goalsAgainst": 1
     },
-    "bournemouth": {
-      "played": 9,
-      "wins": 3,
-      "draws": 3,
-      "losses": 3,
-      "goalsFor": 14,
-      "goalsAgainst": 13
+    "everton": {
+      "played": 1,
+      "wins": 0,
+      "draws": 0,
+      "losses": 1,
+      "goalsFor": 1,
+      "goalsAgainst": 5
     },
-    "newcastle united": {
-      "played": 9,
-      "wins": 3,
-      "draws": 2,
-      "losses": 4,
-      "goalsFor": 12,
-      "goalsAgainst": 15
+    "nec nijmegen": {
+      "played": 1,
+      "wins": 1,
+      "draws": 0,
+      "losses": 0,
+      "goalsFor": 3,
+      "goalsAgainst": 0
     },
-    "liverpool": {
-      "played": 9,
-      "wins": 4,
-      "draws": 3,
-      "losses": 2,
-      "goalsFor": 11,
-      "goalsAgainst": 9
+    "ado den haag": {
+      "played": 1,
+      "wins": 0,
+      "draws": 0,
+      "losses": 1,
+      "goalsFor": 0,
+      "goalsAgainst": 3
     },
-    "fulham": {
-      "played": 9,
-      "wins": 2,
-      "draws": 3,
-      "losses": 4,
-      "goalsFor": 9,
-      "goalsAgainst": 11
+    "alavés": {
+      "played": 1,
+      "wins": 0,
+      "draws": 0,
+      "losses": 1,
+      "goalsFor": 0,
+      "goalsAgainst": 1
     },
-    "chelsea": {
-      "played": 9,
-      "wins": 5,
+    "atlético madrid": {
+      "played": 1,
+      "wins": 1,
+      "draws": 0,
+      "losses": 0,
+      "goalsFor": 1,
+      "goalsAgainst": 0
+    },
+    "celta vigo": {
+      "played": 1,
+      "wins": 0,
       "draws": 1,
-      "losses": 3,
-      "goalsFor": 19,
-      "goalsAgainst": 15
+      "losses": 0,
+      "goalsFor": 1,
+      "goalsAgainst": 1
+    },
+    "granada": {
+      "played": 1,
+      "wins": 0,
+      "draws": 1,
+      "losses": 0,
+      "goalsFor": 1,
+      "goalsAgainst": 1
+    },
+    "valencia": {
+      "played": 1,
+      "wins": 0,
+      "draws": 0,
+      "losses": 1,
+      "goalsFor": 1,
+      "goalsAgainst": 4
+    },
+    "real sociedad": {
+      "played": 1,
+      "wins": 1,
+      "draws": 0,
+      "losses": 0,
+      "goalsFor": 4,
+      "goalsAgainst": 1
+    },
+    "eibar": {
+      "played": 1,
+      "wins": 0,
+      "draws": 0,
+      "losses": 1,
+      "goalsFor": 1,
+      "goalsAgainst": 4
+    },
+    "tenerife": {
+      "played": 1,
+      "wins": 1,
+      "draws": 0,
+      "losses": 0,
+      "goalsFor": 4,
+      "goalsAgainst": 1
+    },
+    "aberdeen": {
+      "played": 1,
+      "wins": 0,
+      "draws": 0,
+      "losses": 1,
+      "goalsFor": 0,
+      "goalsAgainst": 3
+    },
+    "celtic": {
+      "played": 1,
+      "wins": 1,
+      "draws": 0,
+      "losses": 0,
+      "goalsFor": 3,
+      "goalsAgainst": 0
+    },
+    "adelaide united fc": {
+      "played": 1,
+      "wins": 0,
+      "draws": 1,
+      "losses": 0,
+      "goalsFor": 1,
+      "goalsAgainst": 1
+    },
+    "newcastle jets": {
+      "played": 1,
+      "wins": 0,
+      "draws": 1,
+      "losses": 0,
+      "goalsFor": 1,
+      "goalsAgainst": 1
+    },
+    "sydney fc": {
+      "played": 1,
+      "wins": 0,
+      "draws": 0,
+      "losses": 1,
+      "goalsFor": 0,
+      "goalsAgainst": 1
+    },
+    "central coast mariners": {
+      "played": 1,
+      "wins": 1,
+      "draws": 0,
+      "losses": 0,
+      "goalsFor": 1,
+      "goalsAgainst": 0
+    },
+    "genclerbirligi": {
+      "played": 1,
+      "wins": 1,
+      "draws": 0,
+      "losses": 0,
+      "goalsFor": 2,
+      "goalsAgainst": 1
+    },
+    "çorum fk": {
+      "played": 1,
+      "wins": 0,
+      "draws": 0,
+      "losses": 1,
+      "goalsFor": 1,
+      "goalsAgainst": 2
+    },
+    "sv darmstadt 98": {
+      "played": 1,
+      "wins": 1,
+      "draws": 0,
+      "losses": 0,
+      "goalsFor": 2,
+      "goalsAgainst": 0
+    },
+    "spvgg greuther fürth": {
+      "played": 1,
+      "wins": 0,
+      "draws": 0,
+      "losses": 1,
+      "goalsFor": 0,
+      "goalsAgainst": 2
+    },
+    "fc halifax town": {
+      "played": 1,
+      "wins": 1,
+      "draws": 0,
+      "losses": 0,
+      "goalsFor": 2,
+      "goalsAgainst": 1
+    },
+    "solihull moors": {
+      "played": 1,
+      "wins": 0,
+      "draws": 0,
+      "losses": 1,
+      "goalsFor": 1,
+      "goalsAgainst": 2
+    },
+    "fc twente": {
+      "played": 1,
+      "wins": 1,
+      "draws": 0,
+      "losses": 0,
+      "goalsFor": 1,
+      "goalsAgainst": 0
+    },
+    "az alkmaar": {
+      "played": 1,
+      "wins": 0,
+      "draws": 0,
+      "losses": 1,
+      "goalsFor": 0,
+      "goalsAgainst": 1
+    },
+    "psv eindhoven": {
+      "played": 1,
+      "wins": 1,
+      "draws": 0,
+      "losses": 0,
+      "goalsFor": 1,
+      "goalsAgainst": 0
+    },
+    "feyenoord rotterdam": {
+      "played": 1,
+      "wins": 0,
+      "draws": 0,
+      "losses": 1,
+      "goalsFor": 0,
+      "goalsAgainst": 1
+    },
+    "sporting club delhi": {
+      "played": 1,
+      "wins": 0,
+      "draws": 0,
+      "losses": 1,
+      "goalsFor": 1,
+      "goalsAgainst": 2
+    },
+    "churchill brothers": {
+      "played": 1,
+      "wins": 1,
+      "draws": 0,
+      "losses": 0,
+      "goalsFor": 2,
+      "goalsAgainst": 1
+    },
+    "real kashmir": {
+      "played": 1,
+      "wins": 1,
+      "draws": 0,
+      "losses": 0,
+      "goalsFor": 3,
+      "goalsAgainst": 0
+    },
+    "rajasthan united fc": {
+      "played": 1,
+      "wins": 0,
+      "draws": 0,
+      "losses": 1,
+      "goalsFor": 0,
+      "goalsAgainst": 3
+    },
+    "amazulu": {
+      "played": 1,
+      "wins": 1,
+      "draws": 0,
+      "losses": 0,
+      "goalsFor": 1,
+      "goalsAgainst": 0
+    },
+    "kruger united": {
+      "played": 1,
+      "wins": 0,
+      "draws": 0,
+      "losses": 1,
+      "goalsFor": 0,
+      "goalsAgainst": 1
     }
   }
 }

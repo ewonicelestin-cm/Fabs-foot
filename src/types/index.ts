@@ -7,6 +7,7 @@ export type Match = {
   strCompetition?: string;
   strLeague?: string;
   strCountry?: string;
+  strVenue?: string;
   strThumb?: string;
   strVideo?: string;
   strStatus?: string;
@@ -105,6 +106,28 @@ export type Prediction = {
     shotsOnTarget: MatchMetricProjection;
     corners: MatchMetricProjection;
   };
+  diversification?: {
+    originalWinner: string;
+    adjusted: boolean;
+    reason: string;
+  };
+};
+
+export type AnalysisFactor = {
+  label: string;
+  value: string;
+  weight: number;
+  direction: "home" | "away" | "neutral";
+  note: string;
+};
+
+export type MatchAnalysis = {
+  signature: string;
+  headline: string;
+  factors: AnalysisFactor[];
+  narrative: string[];
+  dataBasis: "verified" | "partial" | "fallback";
+  particularity?: string;
 };
 
 export type CompetitionContext = {
@@ -120,6 +143,7 @@ export type AnalyzedMatch = {
   away: TeamStats;
   prediction: Prediction;
   competition: CompetitionContext;
+  analysis?: MatchAnalysis;
   advancedStats?: AdvancedStats;
   lineup?: Lineup;
   news?: News[];

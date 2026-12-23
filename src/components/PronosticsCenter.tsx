@@ -4,6 +4,8 @@ import { Target, Filter, ShieldAlert, CheckCircle, HelpCircle } from "lucide-rea
 import { getForm } from "../services/api";
 import { getActualMatchScore, getActualMatchScoreLabel, getMatchStatusCategory, getMatchStatusLabel } from "../services/matchStatus";
 
+import { SafePronoCard } from "./SafePronoCard";
+
 interface PronosticsCenterProps {
   matches: AnalyzedMatch[];
   onSelect: (item: AnalyzedMatch) => void;
@@ -56,8 +58,11 @@ export const PronosticsCenter: React.FC<PronosticsCenterProps> = ({ matches, onS
     <div className="rubric-view">
       <div className="rubric-view-header">
         <h2><Target size={24} /> Centre de Pronostics & Analyses Statistiques</h2>
-        <p>Filtrez les pronostics par marché, compétition et statut. Transparence totale sur les facteurs IA et données manquantes.</p>
+        <p>Filtrez les pronostics par marché, compétition et statut. Transparence totale sur les facteurs IA et certitude des experts.</p>
       </div>
+
+      {/* High-Certitude Top 4 Safe Bets Card */}
+      <SafePronoCard matches={matches} onSelect={onSelect} />
 
       {/* Advanced Filters Bar */}
       <div className="pronos-filters-panel" style={{ background: 'var(--panel)', padding: '20px', borderRadius: '14px', marginBottom: '25px', border: '1px solid var(--line-strong)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '15px' }}>

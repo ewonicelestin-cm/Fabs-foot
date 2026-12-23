@@ -1,0 +1,18 @@
+{
+  "name": "FF-03 - Déduplication et vérification des données",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "const incoming = $input.all();\nconst seen = new Set();\nconst unique = [];\nfor (const item of incoming) {\n  const key = `${item.json.homeTeam}-${item.json.awayTeam}-${item.json.dateEvent}`;\n  if (!seen.has(key)) {\n    seen.add(key);\n    unique.push(item);\n  }\n}\nreturn unique;"
+      },
+      "name": "Deduplicate Matches",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [400, 300]
+    }
+  ],
+  "connections": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

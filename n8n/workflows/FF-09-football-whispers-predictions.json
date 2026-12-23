@@ -1,0 +1,75 @@
+{
+  "name": "FF-09 - Collecte des pronostics Football Whispers",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      },
+      "name": "Refresh Published Tips",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://footballwhispers.com/blog/todays-betting-tips/",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "name": "Fetch Football Whispers Daily Page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [470, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nconst html = typeof response.data === 'string' ? response.data : typeof response.body === 'string' ? response.body : '';\nif (!html) throw new Error('Football Whispers returned no HTML body.');\nconst modified = html.match(/<meta[^>]*property=['\\\"]article:modified_time['\\\"][^>]*content=['\\\"]([^'\\\"]+)/i)?.[1];\nconst decode = value => value.replace(/&amp;/g, '&').replace(/&#0*39;|&apos;/g, \"'\").replace(/&quot;/g, '\"').replace(/&nbsp;/g, ' ');\nconst strip = value => decode(value.replace(/<script\\b[\\s\\S]*?<\\/script>/gi, ' ').replace(/<style\\b[\\s\\S]*?<\\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim());\nconst normalize = value => value.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();\nconst blocks = html.match(/<div class=['\\\"]accordion-item border-0['\\\"][\\s\\S]*?(?=<div class=['\\\"]accordion-item border-0['\\\"]|$)/gi) || [];\nconst output = [];\nfor (const block of blocks) {\n  const article = block.match(/href=['\\\"](https:\\/\\/footballwhispers\\.com\\/blog\\/[^'\\\"]+prediction[^'\\\"]*)['\\\"]/i)?.[1];\n  const title = strip(block).match(/Read full\\s+(.+?)\\s+prediction/i)?.[1];\n  if (!article || !title || !title.includes(' vs ')) continue;\n  const [homeTeam, awayTeam] = title.split(/\\s+vs\\s+/i).map(team => team.trim());\n  if (!homeTeam || !awayTeam) continue;\n  const text = strip(block);\n  const picks = [...text.matchAll(/Match result\\s+(.+?)(?=\\s+(?:Match result|Highest-scoring half|Read full|Both teams|Both Teams|Over |Under |Total Goals|Correct score|Anytime goalscorer)|$)/gi)].map(match => match[1].trim());\n  const pick = picks.reverse().find(value => !/^\\d+\\s*[-–:]\\s*\\d+$/.test(value) && !/\\d+\\s*[-–:]\\s*\\d+/.test(value));\n  if (!pick) continue;\n  const outcome = /^draw$/i.test(pick) ? 'Nul' : normalize(pick).includes(normalize(homeTeam)) ? 'Domicile' : normalize(pick).includes(normalize(awayTeam)) ? 'Extérieur' : null;\n  if (!outcome) continue;\n  output.push({ json: {\n    sourceName: 'Football Whispers', sourceUrl: article, homeTeam, awayTeam,\n    market: '1N2 - Match result', choice: outcome,\n    publishedAt: modified || new Date().toISOString()\n  }});\n}\nreturn output;"
+      },
+      "name": "Extract Published Match Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [710, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:4000/api/expert-predictions",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {}
+      },
+      "name": "Store Expert Picks",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [950, 300]
+    }
+  ],
+  "connections": {
+    "Refresh Published Tips": {
+      "main": [[{ "node": "Fetch Football Whispers Daily Page", "type": "main", "index": 0 }]]
+    },
+    "Fetch Football Whispers Daily Page": {
+      "main": [[{ "node": "Extract Published Match Results", "type": "main", "index": 0 }]]
+    },
+    "Extract Published Match Results": {
+      "main": [[{ "node": "Store Expert Picks", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

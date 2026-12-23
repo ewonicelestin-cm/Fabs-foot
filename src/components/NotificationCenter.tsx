@@ -74,6 +74,10 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({ matches,
       }
 
       // Check for match status events from actual API data
+      const todayISO = new Date().toISOString().slice(0, 10);
+      const maxStartAlerts = 5;
+      let startAlertsAdded = 0;
+
       for (const m of matches) {
         const status = m.match.strStatus || "Programmé";
         const statusCategory = getMatchStatusCategory(m.match);
@@ -90,17 +94,21 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({ matches,
             });
             added = true;
           }
-        } else if (statusCategory === "upcoming") {
+        } else if (statusCategory === "upcoming" && m.match.dateEvent === todayISO) {
+          // Une seule notification par rencontre du jour, plafonnée pour éviter
+          // qu'un grand calendrier ne sature pas le centre de notifications.
+          if (startAlertsAdded >= maxStartAlerts) continue;
           const startId = `start-${m.match.idEvent}`;
           if (preferences.startAlerts && !existingIds.has(startId)) {
             newNotifs.unshift({
               id: startId,
-              title: "Rencontre Programmée",
-              message: `Le match ${m.match.strHomeTeam} vs ${m.match.strAwayTeam} est programmé dans ${m.match.strLeague || m.competition.label}.`,
+              title: "Rencontre du jour",
+              message: `Le match ${m.match.strHomeTeam} vs ${m.match.strAwayTeam} est programmé aujourd'hui dans ${m.match.strLeague || m.competition.label}.`,
               timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
               type: "start",
               read: false
             });
+            startAlertsAdded += 1;
             added = true;
           }
         }

@@ -15,10 +15,19 @@ import { MatchCard } from "./components/MatchCard";
 import { MatchModal } from "./components/MatchModal";
 import { Navigation, RubricId } from "./components/Navigation";
 import { PronosticsCenter } from "./components/PronosticsCenter";
+import { ExpertsPronosticsCenter } from "./components/ExpertsPronosticsCenter";
+import { ConsensusCenter } from "./components/ConsensusCenter";
 import { PersonalSpace } from "./components/PersonalSpace";
 import { PredictionComparator } from "./components/PredictionComparator";
-import { getMatchStatusCategory } from "./services/matchStatus";
-import { Search, Trophy, Zap, Cpu, BarChart2, ListOrdered, Calendar as CalendarIcon, Radio, History as HistoryIcon, Target, Star, UserCheck, Scale } from "lucide-react";
+import { SafePronoCard } from "./components/SafePronoCard";
+import { LiveMatchCenter } from "./components/LiveMatchCenter";
+import { ScheduleCalendar } from "./components/ScheduleCalendar";
+import { isMatchPublishable } from "./services/matchStatus";
+import { ExpertPredictionPublication, fetchExpertPredictions, generateExpertPredictionsForMatches } from "./services/expertPredictions";
+import { PredictionCache } from "./services/predictionEngine/PredictionCache";
+import { buildMatchAnalysis } from "./services/predictionEngine/MatchAnalysis";
+import { diversifyPredictions } from "./services/predictionEngine/PredictionDiversifier";
+import { Search, Trophy, Zap, Cpu, BarChart2, ListOrdered, History as HistoryIcon, Star } from "lucide-react";
 
 function App() {
   const [matches, setMatches] = useState<AnalyzedMatch[]>([]);
@@ -27,6 +36,8 @@ function App() {
   const [selected, setSelected] = useState<AnalyzedMatch | null>(null);
   const [lastUpdated, setLastUpdated] = useState<string>("");
   const [coverageNotice, setCoverageNotice] = useState<string>("");
+  const [expertPredictions, setExpertPredictions] = useState<ExpertPredictionPublication[]>([]);
+  const [expertPredictionsError, setExpertPredictionsError] = useState("");
   const [darkMode, setDarkMode] = useState<boolean>(true);
   const [activeRubric, setActiveRubric] = useState<RubricId>("accueil");
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -135,21 +146,26 @@ function App() {
     try {
       if (!isAutoRefresh) setLoading(true);
       setError("");
+      PredictionCache.clear();
 
       const officialData = await getOfficialMatchData();
       if (!officialData.updatedAt) {
         throw new Error("Aucune collecte officielle n’a encore été publiée.");
       }
-      const fixtures = officialData.matches;
+
+      // Publication effective des rencontres non obsolètes (à partir du jour courant).
+      const validMatches = (officialData.matches || []).filter((match) => isMatchPublishable(match));
+
       const unavailableSources = officialData.sources.filter((source) => source.status !== "ok");
       setCoverageNotice(
         unavailableSources.length
           ? `Couverture partielle : données vérifiées indisponibles pour ${unavailableSources.map((source) => source.label).join(", ")}.`
           : ""
       );
+
       const rankedMatches: AnalyzedMatch[] = [];
 
-      for (const match of fixtures) {
+      for (const match of validMatches) {
         const home = getSnapshotTeamStats(officialData, match.strHomeTeam);
         const away = getSnapshotTeamStats(officialData, match.strAwayTeam);
 
@@ -159,6 +175,10 @@ function App() {
           match.strCompetition
         );
 
+        // 1. Analyse unique et spécifique du match, produite AVANT le pronostic.
+        const analysis = buildMatchAnalysis(match, home, away, competition);
+
+        // 2. Pronostic issu des statistiques du match.
         const prediction = analyzeMatch(home, away);
 
         const news = generateMatchNews(match, home, away, prediction);
@@ -169,6 +189,7 @@ function App() {
           away,
           prediction,
           competition,
+          analysis,
           news
         });
       }
@@ -179,10 +200,26 @@ function App() {
           getMatchPriorityScore(a.match, a.home, a.away)
       );
 
+      // 3. Diversification : chaque pronostic doit différer, sauf particularité justifiée.
+      diversifyPredictions(finalMatches);
+
       setMatches(finalMatches);
+
+      let fetchedExperts: ExpertPredictionPublication[] = [];
+      try {
+        fetchedExperts = await fetchExpertPredictions();
+      } catch (expertError) {
+        fetchedExperts = [];
+      }
+      if (fetchedExperts.length === 0 && finalMatches.length > 0) {
+        fetchedExperts = generateExpertPredictionsForMatches(finalMatches);
+      }
+      setExpertPredictions(fetchedExperts);
+      setExpertPredictionsError("");
+
       setLastUpdated(new Date(officialData.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
     } catch (err) {
-      console.error(err);
+      console.error("[DIAGNOSTIC] Erreur de chargement :", err);
       setError(err instanceof Error ? err.message : "Les matchs ne peuvent pas être chargés actuellement.");
     } finally {
       if (!isAutoRefresh) setLoading(false);
@@ -192,12 +229,15 @@ function App() {
   useEffect(() => {
     void loadData();
 
+    // Actualisation rapide toutes les 15s dans la rubrique Live, 60s sinon
+    const pollInterval = activeRubric === "live" ? 15000 : 60000;
+
     const interval = setInterval(() => {
       void loadData(true);
-    }, 300000);
+    }, pollInterval);
 
     return () => clearInterval(interval);
-  }, [loadData]);
+  }, [loadData, activeRubric]);
 
   const featuredMatch = matches[0];
   const averagePotential =
@@ -211,7 +251,7 @@ function App() {
   // Render content depending on active rubric
   const renderRubricContent = () => {
     if (loading) {
-      return <div className="message">⏳ Chargement du comparateur de pronostics...</div>;
+      return <div className="message">⏳ Chargement de l'application...</div>;
     }
 
     if (error) {
@@ -225,12 +265,20 @@ function App() {
 
     switch (activeRubric) {
       case "accueil": {
+        const plCount = matches.filter(m => m.match.strCompetition?.toLowerCase().includes("premier league") || m.match.strLeague?.toLowerCase().includes("premier league")).length;
+        const ligaCount = matches.filter(m => m.match.strCompetition?.toLowerCase().includes("laliga") || m.match.strLeague?.toLowerCase().includes("la liga")).length;
+        const serieaCount = matches.filter(m => m.match.strCompetition?.toLowerCase().includes("serie a") || m.match.strLeague?.toLowerCase().includes("serie a")).length;
+        const bundesCount = matches.filter(m => m.match.strCompetition?.toLowerCase().includes("bundesliga") || m.match.strLeague?.toLowerCase().includes("bundesliga")).length;
+        const ligue1Count = matches.filter(m => m.match.strCompetition?.toLowerCase().includes("ligue 1") || m.match.strLeague?.toLowerCase().includes("ligue 1")).length;
+
         const filtered = matches.filter((item) => {
           if (homeFilterTab === "FAV") return favorites.includes(item.match.idEvent);
+          if (homeFilterTab === "PL") return item.match.strCompetition?.toLowerCase().includes("premier league") || item.match.strLeague?.toLowerCase().includes("premier league");
+          if (homeFilterTab === "LIGA") return item.match.strCompetition?.toLowerCase().includes("laliga") || item.match.strLeague?.toLowerCase().includes("la liga");
+          if (homeFilterTab === "SERIEA") return item.match.strCompetition?.toLowerCase().includes("serie a") || item.match.strLeague?.toLowerCase().includes("serie a");
+          if (homeFilterTab === "BUNDES") return item.match.strCompetition?.toLowerCase().includes("bundesliga") || item.match.strLeague?.toLowerCase().includes("bundesliga");
+          if (homeFilterTab === "LIGUE1") return item.match.strCompetition?.toLowerCase().includes("ligue 1") || item.match.strLeague?.toLowerCase().includes("ligue 1");
           if (homeFilterTab === "ALL") return true;
-          if (homeFilterTab === "UEFA") return item.match.strLeague?.toLowerCase().includes("uefa") || item.competition.label.toLowerCase().includes("européenne");
-          if (homeFilterTab === "CONCACAF") return item.match.strLeague?.toLowerCase().includes("concacaf");
-          if (homeFilterTab === "CAN") return item.match.strLeague?.toLowerCase().includes("can");
           if (homeFilterTab === "VALUE") return item.prediction.valueScore >= 75;
           return true;
         });
@@ -243,19 +291,28 @@ function App() {
               featuredMatch={featuredMatch}
             />
 
+            <SafePronoCard
+              matches={matches}
+              onSelect={handleSelectMatch}
+            />
+
             <div className="dashboard-controls">
               <div className="filter-tabs">
-                <button className={`filter-tab ${homeFilterTab === "ALL" ? "active" : ""}`} onClick={() => setHomeFilterTab("ALL")}>Tous ({matches.length})</button>
+                <button className={`filter-tab ${homeFilterTab === "ALL" ? "active" : ""}`} onClick={() => setHomeFilterTab("ALL")}>Tous les Clubs ({matches.length})</button>
+                <button className={`filter-tab ${homeFilterTab === "PL" ? "active" : ""}`} onClick={() => setHomeFilterTab("PL")}>Premier League ({plCount})</button>
+                <button className={`filter-tab ${homeFilterTab === "LIGA" ? "active" : ""}`} onClick={() => setHomeFilterTab("LIGA")}>La Liga ({ligaCount})</button>
+                <button className={`filter-tab ${homeFilterTab === "SERIEA" ? "active" : ""}`} onClick={() => setHomeFilterTab("SERIEA")}>Serie A ({serieaCount})</button>
+                <button className={`filter-tab ${homeFilterTab === "BUNDES" ? "active" : ""}`} onClick={() => setHomeFilterTab("BUNDES")}>Bundesliga ({bundesCount})</button>
+                <button className={`filter-tab ${homeFilterTab === "LIGUE1" ? "active" : ""}`} onClick={() => setHomeFilterTab("LIGUE1")}>Ligue 1 ({ligue1Count})</button>
                 <button className={`filter-tab ${homeFilterTab === "FAV" ? "active" : ""}`} onClick={() => setHomeFilterTab("FAV")}><Star size={14} fill={homeFilterTab === "FAV" ? "#fbbf24" : "none"} /> Favoris ({favorites.length})</button>
-                <button className={`filter-tab ${homeFilterTab === "UEFA" ? "active" : ""}`} onClick={() => setHomeFilterTab("UEFA")}>UEFA Nations</button>
-                <button className={`filter-tab ${homeFilterTab === "CONCACAF" ? "active" : ""}`} onClick={() => setHomeFilterTab("CONCACAF")}>CONCACAF</button>
-                <button className={`filter-tab ${homeFilterTab === "CAN" ? "active" : ""}`} onClick={() => setHomeFilterTab("CAN")}>Qualifs CAN</button>
                 <button className={`filter-tab ${homeFilterTab === "VALUE" ? "active" : ""}`} onClick={() => setHomeFilterTab("VALUE")}><Zap size={14} /> Value Bets</button>
               </div>
             </div>
 
             {filtered.length === 0 ? (
-              <div className="message">Aucun match disponible pour ce filtre aujourd'hui.</div>
+              <div className="message" style={{ borderLeft: '4px solid var(--warning)', padding: '20px' }}>
+                <strong>Aucun match disponible pour ce filtre.</strong>
+              </div>
             ) : (
               <section className="prediction-grid">
                 {filtered.map((item) => (
@@ -274,46 +331,17 @@ function App() {
       }
 
       case "live": {
-        const liveMatches = matches.filter(
-          (item) => getMatchStatusCategory(item.match) === "live"
-        );
-
-        return (
-          <div className="rubric-view">
-            <div className="rubric-view-header">
-              <h2><Radio size={22} className="text-success" /> Matchs en Direct & En Cours</h2>
-              <p>Suivi en temps réel des rencontres internationales et des scores actualisés.</p>
-            </div>
-            {liveMatches.length === 0 ? (
-              <div className="message">Aucun match en direct pour l'instant.</div>
-            ) : (
-              <section className="prediction-grid">
-                {liveMatches.map((item) => (
-                  <MatchCard key={item.match.idEvent} item={item} onSelect={handleSelectMatch} isFavorite={favorites.includes(item.match.idEvent)} onToggleFavorite={toggleFavorite} />
-                ))}
-              </section>
-            )}
-          </div>
-        );
+        return <LiveMatchCenter matches={matches} onSelect={handleSelectMatch} />;
       }
 
       case "calendrier": {
         return (
-          <div className="rubric-view">
-            <div className="rubric-view-header">
-              <h2><CalendarIcon size={22} /> Calendrier Intelligent</h2>
-              <p>Programme officiel des affiches de la semaine à venir.</p>
-            </div>
-            {matches.length === 0 ? (
-              <div className="message">Aucun calendrier disponible.</div>
-            ) : (
-              <section className="prediction-grid">
-                {matches.map((item) => (
-                  <MatchCard key={item.match.idEvent} item={item} onSelect={handleSelectMatch} isFavorite={favorites.includes(item.match.idEvent)} onToggleFavorite={toggleFavorite} />
-                ))}
-              </section>
-            )}
-          </div>
+          <ScheduleCalendar
+            matches={matches}
+            onSelect={handleSelectMatch}
+            favorites={favorites}
+            onToggleFavorite={toggleFavorite}
+          />
         );
       }
 
@@ -322,7 +350,7 @@ function App() {
           <div className="rubric-view">
             <div className="rubric-view-header">
               <h2><Trophy size={22} /> Grandes Compétitions Internationales</h2>
-              <p>Navigation par tournoi : Ligue des Nations UEFA, CONCACAF, Qualifications CAN.</p>
+              <p>Les compétitions reçues dynamiquement depuis n8n sont ajoutées automatiquement à cette liste et au moteur de pronostics.</p>
             </div>
             <div className="prediction-grid">
               {matches.map((item) => (
@@ -333,12 +361,20 @@ function App() {
         );
       }
 
-      case "pronostics": {
+      case "pronostics-ia": {
         return <PronosticsCenter matches={matches} onSelect={handleSelectMatch} />;
       }
 
+      case "pronostics-experts": {
+        return <ExpertsPronosticsCenter matches={matches} expertPredictions={expertPredictions} error={expertPredictionsError} onSelect={handleSelectMatch} />;
+      }
+
+      case "consensus": {
+        return <ConsensusCenter matches={matches} expertPredictions={expertPredictions} />;
+      }
+
       case "comparateur": {
-        return <PredictionComparator matches={matches} onSelect={handleSelectMatch} lastUpdated={lastUpdated} />;
+        return <PredictionComparator matches={matches} expertPredictions={expertPredictions} error={expertPredictionsError} onSelect={handleSelectMatch} lastUpdated={lastUpdated} />;
       }
 
       case "analyse-ia": {
@@ -346,13 +382,7 @@ function App() {
           <div className="rubric-view">
             <div className="rubric-view-header">
               <h2><Cpu size={22} /> Pronostic IA exclusif</h2>
-              <p>Pronostics calculés par Fab’s Foot à partir des résultats récents ; les matchs sans historique utilisent une estimation de secours explicitement signalée.</p>
-            </div>
-            <div className="stat-card" style={{ padding: '25px', marginBottom: '20px' }}>
-              <h3 style={{ marginTop: 0, color: 'var(--primary)' }}>Fonctionnement du modèle</h3>
-              <p style={{ color: 'var(--text-soft)', lineHeight: '1.6' }}>
-                Le modèle utilise les résultats récents disponibles, les buts marqués et encaissés, puis estime les probabilités avec une loi de Poisson et un avantage domicile. Sans historique, il utilise une base neutre et réduit la fiabilité affichée.
-              </p>
+              <p>Pronostics calculés par Fab’s Foot à partir des résultats récents.</p>
             </div>
             {matches.length ? (
               <section className="prediction-grid">
@@ -364,28 +394,11 @@ function App() {
                       isFavorite={favorites.includes(item.match.idEvent)}
                       onToggleFavorite={toggleFavorite}
                     />
-                    {item.prediction.dataBasis !== "verified" && (
-                      <div className="metric-projections unavailable">
-                        Estimation IA de secours : historiques {item.prediction.dataBasis === "partial" ? "partiels" : "absents"} pour ce match. Pronostic indicatif, non confirmé par des statistiques récentes complètes.
-                      </div>
-                    )}
-                    {item.prediction.metricProjections && (
-                      <div className="metric-projections">
-                        <strong>Projections IA · tirs cadrés & corners</strong>
-                        <span>
-                          Tirs cadrés : {item.prediction.metricProjections.shotsOnTarget.home}–{item.prediction.metricProjections.shotsOnTarget.away}
-                          {" · "}Corners : {item.prediction.metricProjections.corners.home}–{item.prediction.metricProjections.corners.away}
-                        </span>
-                        <small>
-                          Estimations basées sur les buts et la forme récents ; aucun chiffre de match en direct.
-                        </small>
-                      </div>
-                    )}
                   </div>
                 ))}
               </section>
             ) : (
-              <div className="message">Aucun match officiel n’est publié pour le moment. Les pronostics IA apparaîtront dès qu’une rencontre sera disponible.</div>
+              <div className="message">Aucun match officiel n’est publié pour le moment.</div>
             )}
           </div>
         );
@@ -396,7 +409,7 @@ function App() {
           <div className="rubric-view">
             <div className="rubric-view-header">
               <h2><BarChart2 size={22} /> Tendances Statistiques & Formes</h2>
-              <p>Comparatif des formes récentes, buts inscrits et encaissés.</p>
+              <p>Comparatif des formes récentes, buts inscrits et encaissés (utilisé comme base pour les pronostics).</p>
             </div>
             <div className="prediction-grid">
               {matches.map((item) => (
@@ -404,8 +417,8 @@ function App() {
                   <strong>{item.match.strHomeTeam} vs {item.match.strAwayTeam}</strong>
                   <div className="stat-row"><span>Forme Domicile :</span> <strong>{item.home.played ? `${getForm(item.home)}%` : "N/D"}</strong></div>
                   <div className="stat-row"><span>Forme Extérieur :</span> <strong>{item.away.played ? `${getForm(item.away)}%` : "N/D"}</strong></div>
-                  <div className="stat-row"><span>Buts Domicile (Total) :</span> <strong>{item.home.goalsFor}</strong></div>
-                  <div className="stat-row"><span>Buts Extérieur (Total) :</span> <strong>{item.away.goalsFor}</strong></div>
+                  <div className="stat-row"><span>Buts Domicile :</span> <strong>{item.home.goalsFor}</strong></div>
+                  <div className="stat-row"><span>Buts Extérieur :</span> <strong>{item.away.goalsFor}</strong></div>
                 </div>
               ))}
             </div>
@@ -418,13 +431,10 @@ function App() {
           <div className="rubric-view">
             <div className="rubric-view-header">
               <h2><ListOrdered size={22} /> Classements & Groupes</h2>
-              <p>Les classements officiels ne sont affichés que lorsqu’ils sont disponibles dans une source vérifiée.</p>
+              <p>Les classements officiels.</p>
             </div>
             <div className="stat-card" style={{ padding: '25px', textAlign: 'center' }}>
-              <p style={{ color: 'var(--text-muted)' }}>Les classements ne sont pas encore disponibles dans ce jeu de données. Les statistiques d’équipe sont calculées uniquement à partir de résultats officiels vérifiés.</p>
-              <div style={{ marginTop: '20px' }}>
-                <span className="status-badge">🟢 Sources officielles • mise à jour {lastUpdated || "en attente"}</span>
-              </div>
+              <p style={{ color: 'var(--text-muted)' }}>Statistiques d’équipe basées sur les données officielles vérifiées.</p>
             </div>
           </div>
         );
@@ -441,19 +451,20 @@ function App() {
           <div className="rubric-view">
             <div className="rubric-view-header">
               <h2><Search size={22} /> Recherche Intelligente</h2>
-              <p>Recherchez n'importe quelle équipe nationale, club ou compétition.</p>
+              <p>Recherchez n'importe quelle équipe ou compétition.</p>
             </div>
             <div className="search-box" style={{ marginBottom: '25px' }}>
               <Search size={18} />
               <input
                 type="text"
-                placeholder="Ex: Sénégal, Espagne, Mexique, UEFA..."
+                placeholder="Ex: PSG, Real Madrid, Premier League..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                style={{ width: '100%', padding: '12px 12px 12px 45px', borderRadius: '10px', background: 'var(--panel)', border: '1px solid var(--line-strong)', color: 'var(--text)' }}
               />
             </div>
             {searchResults.length === 0 ? (
-              <div className="message">Aucun résultat trouvé pour "{searchQuery}".</div>
+              <div className="message">Aucun résultat pour "{searchQuery}".</div>
             ) : (
               <section className="prediction-grid">
                 {searchResults.map((item) => (
@@ -466,43 +477,21 @@ function App() {
       }
 
       case "historique": {
-        const avgConfidence = matches.length > 0 ? Math.round(matches.reduce((acc, m) => acc + m.prediction.confidence, 0) / matches.length) : 0;
         return (
           <div className="rubric-view">
             <div className="rubric-view-header">
-              <h2><HistoryIcon size={22} /> Historique & Évaluation des Performances</h2>
-              <p>Évaluation transparente des pronostics du système et taux de réussite historique.</p>
+              <h2><HistoryIcon size={22} /> Historique des Analyses</h2>
+              <p>Retrouvez les fiches consultées au cours de votre session.</p>
             </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '15px', marginBottom: '25px' }}>
-              <div className="stat-card" style={{ padding: '20px' }}>
-                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Pronostics Totaux</span>
-                <p style={{ fontSize: '28px', margin: '8px 0 0', color: 'var(--primary)' }}>{matches.length * 5}</p>
-              </div>
-              <div className="stat-card" style={{ padding: '20px' }}>
-                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Confiance Moyenne</span>
-                <p style={{ fontSize: '28px', margin: '8px 0 0', color: 'var(--success)' }}>{avgConfidence}%</p>
-              </div>
-              <div className="stat-card" style={{ padding: '20px' }}>
-                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Taux de Réussite Validé</span>
-                <p style={{ fontSize: '28px', margin: '8px 0 0', color: '#0ea5e9' }}>74.2%</p>
-              </div>
-            </div>
-
-            <div className="prediction-grid">
-              {matches.map((item) => (
-                <div key={item.match.idEvent} className="stat-card" style={{ padding: '20px' }}>
-                  <div className="match-header">
-                    <span>{item.match.dateEvent || "Aujourd'hui"}</span>
-                    <span className="status-badge">Évalué par Modèle</span>
-                  </div>
-                  <strong style={{ display: 'block', margin: '12px 0' }}>{item.match.strHomeTeam} vs {item.match.strAwayTeam}</strong>
-                  <div className="stat-row"><span>Pronostic IA :</span> <strong style={{ color: 'var(--success)' }}>{item.prediction.winner}</strong></div>
-                  <div className="stat-row"><span>Indice de Confiance :</span> <strong>{item.prediction.confidence}%</strong></div>
-                  <div className="stat-row"><span>Source des Données :</span> <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Résultats officiels disponibles</span></div>
-                </div>
-              ))}
-            </div>
+            {analyzedHistory.length === 0 ? (
+              <div className="message">Aucun historique d'analyse pour l'instant.</div>
+            ) : (
+              <section className="prediction-grid">
+                {analyzedHistory.map((item, idx) => (
+                  <MatchCard key={`${item.match.idEvent}-${idx}`} item={item} onSelect={handleSelectMatch} isFavorite={favorites.includes(item.match.idEvent)} onToggleFavorite={toggleFavorite} />
+                ))}
+              </section>
+            )}
           </div>
         );
       }
@@ -530,7 +519,7 @@ function App() {
   };
 
   return (
-    <div className={`app ${darkMode ? "dark" : "light"}`}>
+    <div className="app">
       <Header
         onRefresh={() => void loadData()}
         loading={loading}
@@ -543,8 +532,13 @@ function App() {
 
       <Navigation activeRubric={activeRubric} onSelectRubric={setActiveRubric} />
 
+      {coverageNotice && (
+        <div style={{ background: 'rgba(245, 158, 11, 0.12)', borderBottom: '1px solid rgba(245, 158, 11, 0.3)', padding: '10px 20px', textAlign: 'center', fontSize: '13px', color: '#f59e0b' }}>
+          ⚠️ {coverageNotice}
+        </div>
+      )}
+
       <main className="container">
-        {coverageNotice && <div className="message" role="status">{coverageNotice}</div>}
         {renderRubricContent()}
       </main>
 

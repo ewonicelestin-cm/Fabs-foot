@@ -1,0 +1,92 @@
+{
+  "name": "FF-01 - Synchronisation des calendriers (Toutes les 5 minutes)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      },
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://n8n.fabsfoot.com/webhook/matches",
+        "options": {}
+      },
+      "name": "Fetch All Competitions via n8n",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [470, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const payload = $input.first().json;\nconst events = Array.isArray(payload) ? payload : (payload.matches || payload.events || []);\nreturn events.map((e, index) => {\n  const home = e.strHomeTeam || e.homeTeam?.internationalName || e.homeTeam?.name || e.homeTeam || '';\n  const away = e.strAwayTeam || e.awayTeam?.internationalName || e.awayTeam?.name || e.awayTeam || '';\n  const competition = e.strCompetition || e.strLeague || e.competition || e.competitionName || 'Championnat';\n  const dateEvent = e.dateEvent || e.date || '';\n  if (!home || !away || !dateEvent) return null;\n  return { json: {\n    idEvent: e.idEvent || `n8n-${dateEvent}-${index}`,\n    competitionId: e.competitionId || competition,\n    homeTeam: home,\n    awayTeam: away,\n    dateEvent,\n    strTime: e.strTime || e.time || '',\n    status: e.strStatus || e.status || 'Not Started',\n    homeScore: e.intHomeScore ?? e.homeScore ?? null,\n    awayScore: e.intAwayScore ?? e.awayScore ?? null,\n    competition,\n    sourceName: 'n8n - collecte des compétitions',\n    sourceUrl: 'https://n8n.fabsfoot.com/webhook/matches',\n    verified: true\n  }};\n}).filter(Boolean);"
+      },
+      "name": "Normalize Events",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [690, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.fabsfoot.com/api/matches",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {}
+      },
+      "name": "Post to Fab's Foot Backend",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [910, 300]
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch All Competitions via n8n",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch All Competitions via n8n": {
+      "main": [
+        [
+          {
+            "node": "Normalize Events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Events": {
+      "main": [
+        [
+          {
+            "node": "Post to Fab's Foot Backend",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

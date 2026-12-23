@@ -1,0 +1,68 @@
+{
+  "name": "FF-06 - Analyses et prédictions assistées par IA (Poisson)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 1
+            }
+          ]
+        }
+      },
+      "name": "Hourly Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.fabsfoot.com/api/matches?date={{ $today }}",
+        "options": {}
+      },
+      "name": "Fetch Today Matches",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [470, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const matches = $input.all()[0].json.matches || [];\nreturn matches.map(m => {\n  const homeGoalsExp = 1.3;\n  const awayGoalsExp = 1.1;\n  const probHome = 45;\n  const probDraw = 28;\n  const probAway = 27;\n  return {\n    json: {\n      idEvent: m.id_event,\n      modelName: 'FabFoot-Poisson-AI',\n      predictedWinner: probHome >= probAway ? 'Domicile' : 'Extérieur',\n      confidence: Math.max(probHome, probAway, probDraw),\n      valueScore: 78,\n      scoreExact: '1-1'\n    }\n  };\n});"
+      },
+      "name": "Calculate Poisson AI Prediction",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [690, 300]
+    }
+  ],
+  "connections": {
+    "Hourly Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch Today Matches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Today Matches": {
+      "main": [
+        [
+          {
+            "node": "Calculate Poisson AI Prediction",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

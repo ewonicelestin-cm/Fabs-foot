@@ -10,8 +10,13 @@ dist
 *.rar
 *.zip
 .idea/
+.gradle_home/
+.vscode/
+__pycache__/
+*.pyc
 android/.gradle/
 android/app/build/
 .artifacts/
+
 
 

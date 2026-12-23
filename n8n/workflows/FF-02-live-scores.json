@@ -1,0 +1,113 @@
+{
+  "name": "FF-LIVE-01 - Synchronisation des matchs en direct",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "seconds",
+              "secondsInterval": 30
+            }
+          ]
+        }
+      },
+      "name": "Toutes les 30 secondes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?limit=1000",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "name": "Collecte ESPN Live Scoreboard",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 200]
+    },
+    {
+      "parameters": {
+        "url": "https://v3.football.api-sports.io/fixtures?live=all",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-apisports-key",
+              "value": "={{ $env.API_FOOTBALL_KEY }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Collecte API-Football Live",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 400]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.fabsfoot.com/api/matches",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"idEvent\": \"{{ $json.idEvent }}\",\n  \"homeTeam\": \"{{ $json.strHomeTeam }}\",\n  \"awayTeam\": \"{{ $json.strAwayTeam }}\",\n  \"dateEvent\": \"{{ $json.dateEvent }}\",\n  \"strTime\": \"{{ $json.strTime }}\",\n  \"status\": \"{{ $json.strStatus }}\",\n  \"homeScore\": {{ $json.intHomeScore || null }},\n  \"awayScore\": {{ $json.intAwayScore || null }},\n  \"sourceName\": \"FF-LIVE-01\",\n  \"verified\": true\n}",
+        "options": {}
+      },
+      "name": "Mise à jour du Backend Live",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [750, 300]
+    }
+  ],
+  "connections": {
+    "Toutes les 30 secondes": {
+      "main": [
+        [
+          {
+            "node": "Collecte ESPN Live Scoreboard",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Collecte API-Football Live",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collecte ESPN Live Scoreboard": {
+      "main": [
+        [
+          {
+            "node": "Mise à jour du Backend Live",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collecte API-Football Live": {
+      "main": [
+        [
+          {
+            "node": "Mise à jour du Backend Live",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

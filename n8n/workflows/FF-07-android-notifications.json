@@ -1,0 +1,46 @@
+{
+  "name": "FF-07 - Notifications Android (FCM)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "match-event",
+        "options": {}
+      },
+      "name": "Webhook Match Event",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://fcm.googleapis.com/fcm/send",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"to\": \"/topics/global_matches\",\n  \"notification\": {\n    \"title\": \"{{ $json.body.title }}\",\n    \"body\": \"{{ $json.body.message }}\"\n  }\n}",
+        "options": {}
+      },
+      "name": "Send FCM Push",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [470, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Match Event": {
+      "main": [
+        [
+          {
+            "node": "Send FCM Push",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

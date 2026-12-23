@@ -2,7 +2,7 @@ name: Refresh official match data
 
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "23 */2 * * *"
   workflow_dispatch:
 
 permissions:
@@ -15,6 +15,10 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    env:
+      MATCH_WINDOW_DAYS: ${{ vars.MATCH_WINDOW_DAYS || '14' }}
+      RESULT_WINDOW_DAYS: ${{ vars.RESULT_WINDOW_DAYS || '14' }}
+      N8N_MATCHES_API_URL: ${{ vars.N8N_MATCHES_API_URL || 'https://n8n.fabsfoot.com/webhook/matches' }}
     steps:
       - name: Check out default branch
         uses: actions/checkout@v4
@@ -26,17 +30,17 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Refresh public official sources
+      - name: Collect match fixtures from n8n or public reference APIs
         run: python scripts/refresh_official_matches.py
 
-      - name: Publish changed snapshot
+      - name: Publish updated match snapshot
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add public/data/official-matches.json
           if git diff --cached --quiet; then
-            echo "Official match data did not change."
+            echo "Match data did not change."
             exit 0
           fi
-          git commit -m "Refresh official match data"
+          git commit -m "Refresh football match fixtures"
           git push origin "HEAD:${{ github.event.repository.default_branch }}"
