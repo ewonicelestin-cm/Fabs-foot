@@ -65,42 +65,100 @@ function normalizeExpertPublication(body) {
   };
 }
 
+// Middleware d'authentification
+const authMiddleware = (req, res, next) => {
+  const apiKey = req.headers['x-api-key'];
+  if (!apiKey || apiKey !== process.env.N8N_INGEST_API_KEY) {
+    return res.status(401).json({ success: false, error: 'Non autorisé' });
+  }
+  next();
+};
+
+const fs = require('fs');
+const path = require('path');
+const FALLBACK_FILE = path.join(__dirname, 'fallback-predictions.json');
+
 async function saveExpertPublication(body) {
   const publication = normalizeExpertPublication(body);
-  const result = await pool.query(
-    `INSERT INTO expert_predictions
-      (source_name, source_url, match_id, home_team, away_team, market, choice, published_at, confidence, odds, analysis)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-     ON CONFLICT (source_name, match_id, home_team, away_team, market, published_at)
-     DO UPDATE SET source_url = EXCLUDED.source_url, confidence = EXCLUDED.confidence,
-       odds = EXCLUDED.odds, analysis = EXCLUDED.analysis, received_at = CURRENT_TIMESTAMP
-     RETURNING id`,
-    [
-      publication.sourceName, publication.sourceUrl, publication.matchId, publication.homeTeam,
-      publication.awayTeam, publication.market, publication.choice, publication.publishedAt,
-      publication.confidence, publication.odds, publication.analysis,
-    ],
-  );
-  return { ...publication, id: String(result.rows[0].id) };
+  try {
+    const result = await pool.query(
+      `INSERT INTO expert_predictions
+        (source_name, source_url, match_id, home_team, away_team, market, choice, published_at, confidence, odds, analysis)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+       ON CONFLICT (source_name, match_id, home_team, away_team, market, published_at)
+       DO UPDATE SET source_url = EXCLUDED.source_url, confidence = EXCLUDED.confidence,
+         odds = EXCLUDED.odds, analysis = EXCLUDED.analysis, received_at = CURRENT_TIMESTAMP
+       RETURNING id`,
+      [
+        publication.sourceName, publication.sourceUrl, publication.matchId, publication.homeTeam,
+        publication.awayTeam, publication.market, publication.choice, publication.publishedAt,
+        publication.confidence, publication.odds, publication.analysis,
+      ],
+    );
+    return { ...publication, id: String(result.rows[0].id) };
+  } catch (err) {
+    console.warn('[Fallback] Base de données injoignable, écriture dans fallback-predictions.json');
+    let data = [];
+    if (fs.existsSync(FALLBACK_FILE)) {
+      data = JSON.parse(fs.readFileSync(FALLBACK_FILE, 'utf8'));
+    }
+    data.push(publication);
+    fs.writeFileSync(FALLBACK_FILE, JSON.stringify(data, null, 2));
+    return { ...publication, id: 'fallback-' + Date.now() };
+  }
 }
 
 app.get('/api/expert-predictions', async (_req, res) => {
   try {
-    const result = await pool.query(
-      `SELECT id::text AS id, source_name AS "sourceName", source_url AS "sourceUrl",
-        match_id AS "matchId", home_team AS "homeTeam", away_team AS "awayTeam",
-        market, choice, published_at AS "publishedAt",
-        confidence::float8 AS confidence, odds::float8 AS odds, analysis
-       FROM expert_predictions
-       ORDER BY published_at DESC
-       LIMIT 1000`,
-    );
-    res.json({ predictions: result.rows });
+    let dbPredictions = [];
+    try {
+      const result = await pool.query(
+        `SELECT id::text AS id, source_name AS "sourceName", source_url AS "sourceUrl",
+          match_id AS "matchId", home_team AS "homeTeam", away_team AS "awayTeam",
+          market, choice, published_at AS "publishedAt",
+          confidence::float8 AS confidence, odds::float8 AS odds, analysis
+         FROM expert_predictions
+         ORDER BY published_at DESC LIMIT 1000`
+      );
+      dbPredictions = result.rows;
+    } catch (e) {
+      console.warn('[Fallback] Lecture BDD impossible');
+    }
+
+    let filePredictions = [];
+    if (fs.existsSync(FALLBACK_FILE)) {
+      filePredictions = JSON.parse(fs.readFileSync(FALLBACK_FILE, 'utf8'));
+    }
+
+    const all = [...dbPredictions, ...filePredictions];
+    const unique = Array.from(new Map(all.map(item => [`${item.homeTeam}-${item.awayTeam}-${item.publishedAt}`, item])).values());
+
+    res.json({ predictions: unique });
   } catch (err) {
-    console.error('[Expert predictions] Read failed:', err);
-    res.status(500).json({ success: false, error: 'Impossible de charger les publications experts.' });
+    res.status(500).json({ success: false, error: 'Impossible de charger les publications.' });
   }
 });
+
+app.post('/api/expert-predictions/ingest', authMiddleware, async (req, res) => {
+  try {
+    const data = Array.isArray(req.body) ? req.body : [req.body];
+    const results = await Promise.all(data.map(item => saveExpertPublication({
+      sourceName: 'TipsAudit',
+      sourceUrl: 'https://tipsaudit.com/',
+      homeTeam: item.homeTeam,
+      awayTeam: item.awayTeam,
+      market: 'Prédiction IA',
+      choice: item.prediction,
+      publishedAt: item.date,
+      confidence: item.probHome,
+      analysis: `Ligue: ${item.league} | Score: ${item.exactScore}`
+    })));
+    res.status(201).json({ success: true, count: results.length });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 
 app.post('/api/expert-predictions', async (req, res) => {
   try {

@@ -15,6 +15,9 @@ export type Match = {
   intAwayScore?: number | string | null;
   strDescriptionEN?: string;
   sourceUrl?: string;
+  sourceLabel?: string;
+  sourceType?: string;
+  expertPredictions?: ExpertPrediction[];
 };
 
 export type OfficialDataSource = {
@@ -147,4 +150,30 @@ export type AnalyzedMatch = {
   advancedStats?: AdvancedStats;
   lineup?: Lineup;
   news?: News[];
+};
+
+export type Outcome = "Domicile" | "Nul" | "Extérieur";
+
+export type ExpertPrediction = {
+  sourceId: string;
+  sourceName: string;
+  selection: Outcome;
+  sourceUrl: string;
+};
+
+export type ExpertDataSource = {
+  id: string;
+  label: string;
+  url: string;
+  status: "ok" | "unavailable" | "no_public_match_data" | "manual_only";
+  matchCount: number;
+  predictionCount: number;
+  detail?: string;
+};
+
+export type ExpertPredictionData = {
+  windowDays: number;
+  updatedAt: string | null;
+  sources: ExpertDataSource[];
+  fixtures: Match[];
 };

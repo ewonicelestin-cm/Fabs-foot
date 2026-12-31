@@ -228,6 +228,35 @@ def event_page_matches_fixture(html: str, fixture: dict) -> bool:
     return False
 
 
+
+def _norm_text(value):
+    return re.sub(r"[^a-z0-9]", "", (value or "").lower())
+
+def title_matches_fixture(html, match):
+    m = re.search(r"<title>(.*?)</title>", html, re.S | re.I)
+    if not m:
+        return False
+    title = _norm_text(m.group(1))
+    return (_norm_text(match.get("strHomeTeam")) in title
+            and _norm_text(match.get("strAwayTeam")) in title)
+
+def extract_published_picks(html):
+    text = re.sub(r"<script.*?</script>|<style.*?</style>", " ", html, flags=re.S | re.I)
+    text = re.sub(r"<[^>]+>", " ", text)
+    text = re.sub(r"\s+", " ", text)
+    patterns = [
+        ("Full-Time Result", r"Full-Time Result Prediction\W{0,3}(.+? to Win|Draw)\b"),
+        ("Correct Score", r"Correct Score Prediction\W{0,3}(\d+\s*-\s*\d+)"),
+        ("Over/Under 2.5 Goals", r"Over/Under 2\.5 Goals Prediction\W{0,3}((?:Over|Under) 2\.5)"),
+        ("Both Teams to Score", r"Both Teams to Score Prediction\W{0,3}(Yes|No)\b"),
+    ]
+    picks = []
+    for market, pattern in patterns:
+        m = re.search(pattern, text, re.I)
+        if m:
+            picks.append(market + ": " + m.group(1).strip())
+    return picks
+
 def fetch_event_pick(match: dict) -> tuple[dict, str | None, bool]:
     url = event_url(match.get("sourceUrl"))
     if url is None:
@@ -237,21 +266,21 @@ def fetch_event_pick(match: dict) -> tuple[dict, str | None, bool]:
     except (OSError, urllib.error.URLError, RuntimeError):
         return match, None, False
 
-    if not event_page_matches_fixture(html, match):
+    if not (event_page_matches_fixture(html, match) or title_matches_fixture(html, match)):
         return match, None, False
 
-    pick = extract_full_time_pick(
-        html,
-        match["strHomeTeam"],
-        match["strAwayTeam"],
-    )
-    if pick:
-        match["expertPredictions"] = [{
-            "sourceId": ACTIVE_SOURCE["id"],
-            "sourceName": ACTIVE_SOURCE["label"],
-            "selection": pick,
-            "sourceUrl": url,
-        }]
+    picks = extract_published_picks(html)
+    pick = picks[0] if picks else None
+    if picks:
+        match["expertPredictions"] = [
+            {
+                "sourceId": ACTIVE_SOURCE["id"],
+                "sourceName": ACTIVE_SOURCE["label"],
+                "selection": selection,
+                "sourceUrl": url,
+            }
+            for selection in picks
+        ]
     return match, pick, True
 
 

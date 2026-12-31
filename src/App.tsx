@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
-import { AnalyzedMatch } from "./types";
+import { AnalyzedMatch, ExpertPredictionData } from "./types";
 import {
   getOfficialMatchData,
   getSnapshotTeamStats,
@@ -16,6 +16,8 @@ import { MatchModal } from "./components/MatchModal";
 import { Navigation, RubricId } from "./components/Navigation";
 import { PronosticsCenter } from "./components/PronosticsCenter";
 import { ExpertsPronosticsCenter } from "./components/ExpertsPronosticsCenter";
+import { ExpertMatches } from "./components/ExpertMatches";
+import { getExpertPredictionData } from "./services/expertMatches";
 import { ConsensusCenter } from "./components/ConsensusCenter";
 import { PersonalSpace } from "./components/PersonalSpace";
 import { PredictionComparator } from "./components/PredictionComparator";
@@ -38,6 +40,7 @@ function App() {
   const [coverageNotice, setCoverageNotice] = useState<string>("");
   const [expertPredictions, setExpertPredictions] = useState<ExpertPredictionPublication[]>([]);
   const [expertPredictionsError, setExpertPredictionsError] = useState("");
+  const [expertData, setExpertData] = useState<ExpertPredictionData | null>(null);
   const [darkMode, setDarkMode] = useState<boolean>(true);
   const [activeRubric, setActiveRubric] = useState<RubricId>("accueil");
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -216,6 +219,7 @@ function App() {
       }
       setExpertPredictions(fetchedExperts);
       setExpertPredictionsError("");
+      getExpertPredictionData().then(setExpertData).catch(() => {});
 
       setLastUpdated(new Date(officialData.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
     } catch (err) {
@@ -366,7 +370,12 @@ function App() {
       }
 
       case "pronostics-experts": {
-        return <ExpertsPronosticsCenter matches={matches} expertPredictions={expertPredictions} error={expertPredictionsError} onSelect={handleSelectMatch} />;
+        return (<>
+          {expertData && expertData.fixtures.length > 0 && (
+            <ExpertMatches fixtures={expertData.fixtures} sources={expertData.sources} updatedAt={expertData.updatedAt} />
+          )}
+          <ExpertsPronosticsCenter matches={matches} expertPredictions={expertPredictions} error={expertPredictionsError} onSelect={handleSelectMatch} />
+        </>);
       }
 
       case "consensus": {

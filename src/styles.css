@@ -1535,3 +1535,25 @@ button {
 .expert-source-toggle input {
   accent-color: var(--primary);
 }
+
+/* --- Pronostics experts : flux verifie --- */
+.expert-feed-summary { opacity: .85; margin: 4px 0 14px; }
+.expert-source-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.expert-source-status-card { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.09); border-radius: 12px; padding: 12px 14px; }
+.expert-source-status-card strong { display: block; margin-bottom: 4px; }
+.expert-source-status-card span { display: block; opacity: .8; font-size: .9em; }
+.expert-source-status-card a { color: #60a5fa; font-size: .9em; }
+.expert-fixture-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.expert-fixture-card { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.09); border-radius: 12px; padding: 14px; }
+.expert-fixture-competition { font-size: .8em; text-transform: uppercase; letter-spacing: .04em; opacity: .7; }
+.expert-fixture-card h3 { margin: 6px 0; font-size: 1.05em; }
+.expert-fixture-meta { opacity: .8; font-size: .9em; margin-bottom: 8px; }
+.expert-fixture-publisher { opacity: .8; font-size: .9em; }
+.expert-fixture-source-link { color: #60a5fa; font-size: .9em; }
+.expert-fixture-picks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.expert-fixture-pick { background: rgba(37,99,235,.18); border: 1px solid rgba(96,165,250,.45); border-radius: 999px; padding: 3px 10px; font-size: .85em; }
+.expert-fixture-no-pick { opacity: .65; font-style: italic; font-size: .9em; margin-top: 10px; }
+
+.expert-feed-summary > * + * { margin-left: 14px; }
+.expert-fixture-meta > * + * { margin-left: 10px; }
+.expert-source-status-card a { margin-left: 6px; }
