@@ -16,8 +16,13 @@ import re
 import sys
 import urllib.error
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+import unicodedata
+import urllib.parse
+from concurrent.futures import ThreadPoolExecutor
+from html.parser import HTMLParser
+from itertools import repeat
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "public" / "data" / "official-matches.json"
@@ -199,6 +204,160 @@ def load_previous_snapshot() -> dict:
     except Exception:
         pass
     return {"updatedAt": "", "coverage": "complete", "sources": [], "matches": [], "teamStats": {}}
+
+
+MATCH_WINDOW = timedelta(days=5)
+
+def current_match_window(
+    now: datetime | None = None,
+) -> tuple[datetime, datetime]:
+    start = now or datetime.now(timezone.utc)
+    if start.tzinfo is None:
+        start = start.replace(tzinfo=timezone.utc)
+    start = start.astimezone(timezone.utc)
+    return start, start + MATCH_WINDOW
+
+def parse_documents(html: str) -> list[object]:
+    parser = JsonLdParser()
+    parser.feed(html)
+    documents = []
+    for raw in parser.documents:
+        try:
+            documents.append(json.loads(raw))
+        except json.JSONDecodeError:
+            continue
+    return documents
+
+
+def find_sports_events(value: object) -> list[dict]:
+    found: list[dict] = []
+    if isinstance(value, dict):
+        types = value.get("@type", [])
+        if isinstance(types, str):
+            types = [types]
+        if "SportsEvent" in types:
+            found.append(value)
+        for nested in value.values():
+            found.extend(find_sports_events(nested))
+    elif isinstance(value, list):
+        for nested in value:
+            found.extend(find_sports_events(nested))
+    return found
+
+
+def parse_event_date(value: object) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    normalized = value.replace("Z", "+00:00")
+    try:
+        parsed = datetime.fromisoformat(normalized)
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def is_upcoming(
+    kickoff: datetime,
+    status: str,
+    window_start: datetime,
+    window_end: datetime,
+) -> bool:
+    return (
+        status == "Not Started"
+        and window_start < kickoff <= window_end
+    )
+
+
+def team_name(value: object) -> str | None:
+    if isinstance(value, dict):
+        name = value.get("name")
+        return repair_text(name.strip()) if isinstance(name, str) and name.strip() else None
+    if isinstance(value, str) and value.strip():
+        return repair_text(value.strip())
+    return None
+
+
+def repair_text(value: str) -> str:
+    if "Ã" not in value and "â€" not in value:
+        return value
+    try:
+        return value.encode("latin-1").decode("utf-8")
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        return value
+
+
+def event_to_match(event: dict, source: dict) -> dict | None:
+    kickoff = parse_event_date(event.get("startDate"))
+    home = team_name(event.get("homeTeam"))
+    away = team_name(event.get("awayTeam"))
+    if kickoff is None or home is None or away is None:
+        return None
+
+    kickoff_local = kickoff.astimezone(LOCAL_TZ)
+    match = {
+        "idEvent": f"{source['id']}-{event.get('identifier') or kickoff.isoformat()}-{home}-{away}",
+        "strHomeTeam": home,
+        "strAwayTeam": away,
+        "dateEvent": kickoff_local.date().isoformat(),
+        "strTime": kickoff_local.strftime("%H:%M GMT+1"),
+        "strCompetition": source["label"],
+        "strLeague": source["label"],
+        "strCountry": "",
+        "strStatus": event_status(event.get("eventStatus")),
+        "sourceUrl": source["url"],
+    }
+
+    result = event.get("result")
+    if isinstance(result, dict):
+        home_score = result.get("homeTeamScore")
+        away_score = result.get("awayTeamScore")
+        if isinstance(home_score, int) and isinstance(away_score, int):
+            match["intHomeScore"] = home_score
+            match["intAwayScore"] = away_score
+    return match
+
+
+class JsonLdParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self._inside_json_ld = False
+        self._parts: list[str] = []
+        self.documents: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "script" and dict(attrs).get("type") == "application/ld+json":
+            self._inside_json_ld = True
+            self._parts = []
+
+    def handle_data(self, data: str) -> None:
+        if self._inside_json_ld:
+            self._parts.append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "script" and self._inside_json_ld:
+            self.documents.append("".join(self._parts))
+            self._inside_json_ld = False
+
+
+def event_status(value: object) -> str:
+    status = value if isinstance(value, str) else ""
+    normalized = status.lower()
+    if "completed" in normalized or "finished" in normalized:
+        return "Match Finished"
+    if "inprogress" in normalized or "in_progress" in normalized or "live" in normalized:
+        return "In Play"
+    if "postponed" in normalized:
+        return "Postponed"
+    if "cancelled" in normalized or "canceled" in normalized:
+        return "Cancelled"
+    if "scheduled" in normalized or "notstarted" in normalized:
+        return "Not Started"
+    return "Status unavailable"
+
+
+LOCAL_TZ = timezone(timedelta(hours=1))
 
 
 def main():
